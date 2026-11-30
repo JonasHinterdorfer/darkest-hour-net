@@ -4,8 +4,8 @@
 - [x] Environment, copies, toolchain (docs/environment.md)
 - [x] Exe identified, DirectPlay version and creation path verified (docs/findings.md)
 - [x] Stage 0: `dhnet.dll` logging proxy, loaded through reg-free COM, game runs with it
-- [ ] Two-instance host/join trace (headless, one machine)
-- [ ] Display: scaling options (priority QoL)
+- [x] Two-instance host/join trace (headless, one machine): works with stock DirectPlay; `tools/test-lan.sh`
+- [ ] Display: scaling options (lowered: the user plays at 1920x1080 and is fine with it; friends use ~1210 via the launcher)
 - [ ] Stage 1: own DirectPlay transport
 - [ ] Launcher (`play`, `launcher.toml`)
 
@@ -27,7 +27,9 @@ CLSID_DirectPlayLobby)`. We hook that without touching the exe or the registry:
 ## Stage 1: shim design
 Two possible depths, chosen by evidence from the two-instance trace:
 
-**1a. Transport-only replacement (preferred).** Keep the game's API usage as is
+**1a. Transport-only replacement (preferred; confirmed by the trace: the game only
+needs ordered, reliable delivery of small opaque messages plus the player list).**
+Key property: clients make ONE outbound connection; the host never connects back. Keep the game's API usage as is
 and implement IDirectPlay4A ourselves for the subset the game calls
 (EnumConnections, InitializeConnection, EnumSessions, Open, Close,
 CreatePlayer, DestroyPlayer, EnumPlayers, GetPlayerName/Data, Send/SendEx,

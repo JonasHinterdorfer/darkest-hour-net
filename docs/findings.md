@@ -70,7 +70,44 @@ Host:
 8. `Send(from=self, to=0 (DPID_ALLPLAYERS), flags=1 (GUARANTEED), 104 bytes)`.
    The payload contains the player name, so it's a game-level lobby message.
 
-Not yet observed: join path, `Receive`, in-game traffic. Next: two instances.
+Join (client, logs/client/dhnet.log): `Open(desc with guidInstance of the
+found session, 0x1 = DPOPEN_JOIN)`, `CreatePlayer` (event 0x12c), then a 20-byte
+`Send` to all. Receive is called with flags 0x1 (DPRECEIVE_ALL), first with a
+NULL buffer to get the size (DPERR_BUFFERTOOSMALL 0x8877001e), then for real.
+
+## Two-instance test (verified 2026-11-30, `tools/test-lan.sh`)
+Two instances on one machine (separate prefixes, Xvfb :90/:91), stock native
+DirectPlay through our logging proxy: LAN host, join, scenario 1936, UK vs
+France, start, both play into January 1936. Screenshots in logs/test-lan-*.
+So **DirectPlay itself works under Wine**; the failure is specific to crossing machines.
+
+Game message format (observed in Send/Receive payloads): `u16 length, u16 type`,
+then type-specific data. Types 0x0000-0x0203 seen, all messages <= 212 bytes.
+
+Traffic shape:
+- Lobby/start: about 70 KB in total. **No large message, so no save or state transfer**:
+  each side loads the scenario locally.
+- In game (first ~60 s after start): host -> client about 3.5 MB in ~80 message
+  types (e.g. 0x006b x23k, 0x0202 x3.3k at 179 B, 0x0086 x4.2k);
+  client -> host only ~40 KB (its own country's actions).
+- Interpretation (hypothesis, strong): **host-authoritative event replication**.
+  The host simulates (including AI) and broadcasts events, and the client sends
+  its commands. Not pure lockstep. A rejoin still needs a matching start state
+  because nothing snapshots it over the network.
+- 0x0132 (20 B) is exchanged periodically by both sides (heartbeat/time sync, hypothesis).
+
+## Native DirectPlay transport (verified with ss, 2026-11-30)
+Multiplayer > Internet has an "Enter IP" field (remembered value from an earlier
+session: <an old address>). Joining via this machine's Tailscale IP works on one machine.
+Sockets during the session:
+- host: TCP listen 47624 (dplaysvr.exe), TCP listen 2300 (game), UDP 2350.
+- client: TCP listen 2301.
+- **The host opens a TCP connection back to the client's listening port** (2301)
+  in addition to the client's connection to the host's 2300.
+So the stock transport needs inbound connectivity on BOTH sides (47624 + 2300-2400
+on the host, 2300-2400 on every client). Any client-side firewall (e.g. Windows
+Defender) or NAT breaks the join. Most likely cause of the Tailscale failure
+(hypothesis: not reproduced across two machines yet).
 
 ## Display (partly verified)
 - `settings.cfg` (plain text, CRLF): resolution preset (0 = 1024x768 ... 5 =
