@@ -12,9 +12,9 @@
         packages = with pkgs; [ wineWow64Packages.stable xvfb-run xvfb xdotool imagemagick python3 gnumake ];
         shellHook = ''
           export PROJ=$PWD
-          export XDG_CACHE_HOME=$PROJ/.local/cache
-          export XDG_DATA_HOME=$PROJ/.local/share
-          export XDG_CONFIG_HOME=$PROJ/.local/config
+          # XDG dirs stay the user's (nvim, git, rbw need their config); tools/run-game.sh
+          # redirects them for wine/umu only. No wine menu entries or file associations:
+          export WINEDLLOVERRIDES="winemenubuilder.exe=d"
           export WINE=$(command -v wine)
         '';
       };
@@ -34,9 +34,9 @@
         ];
         shellHook = ''
           export PROJ=$PWD
-          export XDG_CACHE_HOME=$PROJ/.local/cache
-          export XDG_DATA_HOME=$PROJ/.local/share
-          export XDG_CONFIG_HOME=$PROJ/.local/config
+          # XDG dirs stay the user's (nvim, git, rbw need their config); tools/run-game.sh
+          # redirects them for wine/umu only. No wine menu entries or file associations:
+          export WINEDLLOVERRIDES="winemenubuilder.exe=d"
           export WINEPREFIX=$PROJ/work/prefix
           export GAME_DIR="$PROJ/work/game"
           export PYTHONDONTWRITEBYTECODE=1

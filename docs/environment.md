@@ -17,8 +17,9 @@ Decided with the user on 2026-11-30.
   then `nix develop -c <cmd>`.
 
 ## Project-local state
-The devshell sets `XDG_CACHE_HOME`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` to
-`.local/` and `WINEPREFIX` inside `work/`. Java (Ghidra) home is redirected to
+`tools/run-game.sh` sets `XDG_CACHE_HOME`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` to
+`.local/` for wine/umu only (the devshell must not: nvim, git, rbw would lose
+their config). The devshell disables winemenubuilder and sets `WINEPREFIX` inside `work/`. Java (Ghidra) home is redirected to
 `.local/home`. Nothing is written to dotfiles.
 
 ## Layout

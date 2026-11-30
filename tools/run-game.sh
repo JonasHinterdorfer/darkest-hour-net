@@ -22,6 +22,10 @@ while getopts d:g:p:s:m:t:r:P o; do case $o in
 shift $((OPTIND-1)); NAME=${1:?instance name}
 LOG=$PROJ/logs/$NAME; mkdir -p "$LOG"
 
+# Wine/umu/Proton write menu entries, mime types, icons and caches into the XDG dirs:
+# keep those inside the project (for this script only, not the dev shell).
+export XDG_CACHE_HOME=$PROJ/.local/cache XDG_DATA_HOME=$PROJ/.local/share XDG_CONFIG_HOME=$PROJ/.local/config
+
 WINE=${WINE:-/usr/bin/wine}   # system wine by default; WINE=<proton>/files/bin/wine needs the steam runtime
 
 if [[ $SHIM == on ]]; then
