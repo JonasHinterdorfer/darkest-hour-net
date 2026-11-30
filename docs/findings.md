@@ -154,3 +154,17 @@ IDirectPlayLobby3A itself; the system dplayx is never loaded.
   (no GL pixel format in the container), so the Proton instance runs fullscreen on
   24-bit Xvfb; its menu UI is 40 px higher than in windowed mode (HOST_DY=-40), and
   the root-window screenshot of the first frames is scrambled.
+
+## Display scaling (verified 2026-11-30, Wine)
+- The exe imports only `ddraw.dll!DirectDrawCreate` for graphics, so a replacement
+  ddraw.dll in the game folder takes over presentation. cnc-ddraw (MIT, pinned
+  279a057, built with our mingw by `tools/build-ddraw.sh`) works: game set to
+  1366x768 fullscreen (settings.cfg lines 4-7: `6`, W, H, `0`), cnc-ddraw
+  `fullscreen=true maintas=true` scales to 1920x1080; mouse mapping correct; menus,
+  scenario screen and the in-game map checked (logs/d3/*.png).
+- 1366x768: the 768 px menu art fills the screen height; everything 1.4x.
+- Wine needs `ddraw=native,builtin`; the installer writes it per exe into the prefix
+  (`HKCU\Software\Wine\AppDefaults\Darkest Hour.exe\DllOverrides`, user.reg backed
+  up), so it works with any launcher (Lutris starts `Darkest Hour Launcher.exe`).
+  Windows loads ddraw.dll from the game folder without help (not a KnownDLL).
+- install/`off`/uninstall restore settings.cfg byte-identically (tested).
