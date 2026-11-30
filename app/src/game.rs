@@ -399,6 +399,43 @@ pub fn set_display(i: &Install, size: Option<(u32, u32)>) -> R {
     }
 }
 
+/// The port the host listens on (dhnet.ini `port=`). Comments and other keys are kept.
+pub fn set_port(i: &Install, port: u16) -> R {
+    check_not_running(i)?;
+    if port < 1024 {
+        return Err("Choose a port from 1024 to 65535.".into());
+    }
+    let path = i.file("dhnet.ini");
+    let text = fs::read_to_string(&path).unwrap_or_else(|_| String::from_utf8_lossy(payload::DHNET_INI).into_owned());
+    let crlf = text.contains("\r\n");
+    let mut found = false;
+    let mut lines: Vec<String> = text
+        .lines()
+        .map(|l| {
+            if !found && l.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("port")) {
+                found = true;
+                format!("port={port}")
+            } else {
+                l.to_string()
+            }
+        })
+        .collect();
+    if !found {
+        if !lines.iter().any(|l| l.trim().eq_ignore_ascii_case("[dhnet]")) {
+            lines.push("[dhnet]".into());
+        }
+        let at = lines.iter().position(|l| l.trim().eq_ignore_ascii_case("[dhnet]")).unwrap() + 1;
+        lines.insert(at, format!("port={port}"));
+    }
+    let nl = if crlf { "\r\n" } else { "\n" };
+    io("Write dhnet.ini", fs::write(&path, lines.join(nl) + nl))?;
+    Ok(if port == 2300 {
+        "Hosting on the usual port 2300.".to_string()
+    } else {
+        format!("Hosting on port {port}. Players who join type your IP followed by :{port}.")
+    })
+}
+
 /// Fullscreen (scaled) or a resizable window; only with scaling on.
 pub fn set_window(i: &Install, window: bool) -> R {
     check_not_running(i)?;

@@ -66,6 +66,9 @@ struct App {
     msg: Option<(bool, String)>, // (is_error, text)
     last_poll: f64,
     upd: Upd,
+    /// The port text field, and why hosting on the saved port would fail (if it would).
+    port_edit: String,
+    port_problem: Option<String>,
 }
 
 /// App self-update state.
@@ -99,6 +102,8 @@ impl App {
             msg: None,
             last_poll: 0.0,
             upd: Upd::Checking(background(ctx, update::check)),
+            port_edit: String::new(),
+            port_problem: None,
         };
         a.refresh();
         // Restarted after an app update: bring the game files to the new version too.
@@ -119,6 +124,16 @@ impl App {
     fn refresh(&mut self) {
         self.state = self.current().map(game::read_state);
         self.running = sys::game_running();
+        self.port_edit = self.state.as_ref().map(|s| s.port.clone()).unwrap_or_default();
+        self.check_port();
+    }
+
+    /// Only while the game is closed: when it runs, it may be the one using the port.
+    fn check_port(&mut self) {
+        self.port_problem = match &self.state {
+            Some(s) if s.netfix && !self.running => s.port.parse().ok().and_then(sys::port_problem),
+            _ => None,
+        };
     }
 
     fn apply(&mut self, f: impl FnOnce(&Install) -> game::R) {
@@ -264,12 +279,15 @@ impl App {
             .small()
             .weak(),
         );
+        // What joining players type: the IP, plus :port when it is not the usual one.
+        let suffix = if s.port == "2300" { String::new() } else { format!(":{}", s.port) };
         ui.horizontal(|ui| match &self.tailscale {
             Some(ip) => {
-                ui.label(format!("Your Tailscale IP: {ip}"));
+                let addr = format!("{ip}{suffix}");
+                ui.label(format!("Your Tailscale address: {addr}"));
                 if ui.small_button("Copy").clicked() {
-                    ui.ctx().copy_text(ip.clone());
-                    self.msg = Some((false, format!("Copied {ip}. Send it to the players who join you.")));
+                    ui.ctx().copy_text(addr.clone());
+                    self.msg = Some((false, format!("Copied {addr}. Send it to the players who join you.")));
                 }
             }
             None => {
@@ -279,7 +297,36 @@ impl App {
                 }
             }
         });
-        ui.label(RichText::new(format!("When you host, other players connect to port {}.", s.port)).small().weak());
+        ui.horizontal(|ui| {
+            ui.label("Host port:");
+            let field = ui.add_enabled(
+                editable && s.netfix,
+                egui::TextEdit::singleline(&mut self.port_edit).desired_width(64.0).char_limit(5),
+            );
+            let valid = self.port_edit.parse::<u16>().is_ok_and(|p| p >= 1024);
+            let changed = self.port_edit != s.port;
+            let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if ui.add_enabled(editable && changed && valid, egui::Button::new("Save")).clicked() || (enter && changed && valid) {
+                let p: u16 = self.port_edit.parse().unwrap();
+                self.apply(|i| game::set_port(i, p));
+            }
+            if changed && !valid {
+                ui.colored_label(Color32::from_rgb(220, 80, 60), "1024 to 65535");
+            } else if s.port != "2300" && ui.add_enabled(editable, egui::Button::new("Use 2300")).clicked() {
+                self.apply(|i| game::set_port(i, 2300));
+            }
+        });
+        ui.label(
+            RichText::new(format!(
+                "Only the host needs this port open (TCP). Players who join type your IP{}.",
+                if suffix.is_empty() { String::new() } else { format!(" followed by {suffix}") }
+            ))
+            .small()
+            .weak(),
+        );
+        if let Some(p) = &self.port_problem {
+            ui.colored_label(Color32::from_rgb(200, 120, 40), p);
+        }
     }
 
     fn display_section(&mut self, ui: &mut egui::Ui, s: &State, editable: bool) {
@@ -325,6 +372,8 @@ impl eframe::App for App {
             let running = sys::game_running();
             if running != self.running {
                 self.refresh();
+            } else {
+                self.check_port();
             }
         }
         ctx.request_repaint_after(std::time::Duration::from_secs(2));

@@ -11,13 +11,14 @@ cd "$(dirname "$0")/.."
 MODE=${1:-lan} RUN=${2:-60}
 HOST_IP=${HOST_IP:-$(ip -4 -br addr show tailscale0 2>/dev/null | awk '{print $3}' | cut -d/ -f1)}
 OUT=logs/test-$MODE-$(date +%Y%m%d-%H%M%S); mkdir -p "$OUT"
+# HOST_PORT: host listens there (client keeps 2300; use HOST_IP=ip:port)
 # HOST_DY: vertical click offset for the host (fullscreen has no title bar, so its UI sits 40 px higher: use -40)
 c() { local d=$1 x=$2 y=$3; shift 3; [[ $d == 90 ]] && y=$((y + ${HOST_DY:-0})); tools/click.sh "$d" "$x" "$y" "$@"; }
 shot() { DISPLAY=:$1 magick import -window root "$OUT/$2.png"; }
 cleanup() { for p in $(pgrep -x 'Darkest Hour.ex'); do [[ $(readlink /proc/$p/cwd) == "$PWD/work/game-p" ]] && kill $p; done || true; WINEPREFIX=$PWD/work/prefix-sys wineserver -k 2>/dev/null || true; WINEPREFIX=$PWD/work/prefix2 wineserver -k 2>/dev/null || true; pkill -x Xvfb || true; }
 cleanup; sleep 1
 
-DEPTH=${HOST_DEPTH:-16} tools/run-game.sh -d 90 -g work/game -p work/prefix-sys ${HOST_OPTS:-} "${OUT#logs/}/host" >/dev/null
+DEPTH=${HOST_DEPTH:-16} ${HOST_PORT:+env DHNET_PORT=$HOST_PORT} tools/run-game.sh -d 90 -g work/game -p work/prefix-sys ${HOST_OPTS:-} "${OUT#logs/}/host" >/dev/null
 tools/run-game.sh -d 91 -g work/game2 -p work/prefix2    "${OUT#logs/}/client" >/dev/null
 # wait until both games reached the main menu (DirectPlay objects are created there), max 180 s
 for i in $(seq 180); do grep -q "SetSessionDesc" "$OUT/host/dhnet.log" "$OUT/client/dhnet.log" 2>/dev/null && \

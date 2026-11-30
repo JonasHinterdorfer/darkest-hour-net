@@ -48,6 +48,10 @@ updates itself when a new version comes out.
    Tailscale IP. The app shows it, with a Copy button.
 3. If you don't use Tailscale, forward **port 2300 (TCP)** on your router to your PC.
 
+To host on another port, change **Host port** in the app. Players who join then type
+your IP followed by the port, for example `100.64.1.2:2400` (the app's Copy button
+includes it).
+
 **Everyone else**
 1. Multiplayer > Internet.
 2. Type the host's IP address, then Join.
@@ -71,8 +75,9 @@ switches between fullscreen and a window. **Original** puts back your previous r
 
 ## Problems?
 
-- **Clicking Host does nothing.** Something else is using port 2300. Close it, or set
-  another `port=` in `dhnet.ini` in the game folder (joining players then type `IP:port`).
+- **"Cannot host: port 2300 is already used".** Another program uses the port. The app
+  warns about this before you start the game. Close that program, or choose another
+  **Host port** in the app.
 - **Join finds no game.** Check the IP, check that the host clicked Host first, and that
   the host's firewall allows Darkest Hour (Windows may ask the first time you host: choose Allow).
 - **The app says the installed files are a different version.** Click **Update now**. All

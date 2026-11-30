@@ -612,6 +612,21 @@ static void send_enum_queries(DP *dp)
             if (resolve(tok, &to, dp->port)) sendto(dp->udp, (char *)&q, sizeof q, 0, (struct sockaddr *)&to, sizeof to);
 }
 
+/* The game ignores a failed Host and just stays in the menu: tell the player why. */
+static void host_failed_box(WORD port, int err)
+{
+    char msg[512];
+    if (err == WSAEADDRINUSE || err == 0)
+        snprintf(msg, sizeof msg,
+                 "Cannot host: port %u is already used by another program on this computer "
+                 "(or another copy of Darkest Hour is hosting).\n\n"
+                 "Close that program, or choose another Host port in Darkest Hour Manager "
+                 "(or port= in dhnet.ini). Players who join then type your IP followed by :port.", port);
+    else
+        snprintf(msg, sizeof msg, "Cannot host on port %u (network error %d).\n\nSee dhnet.log in the game folder.", port, err);
+    MessageBoxA(NULL, msg, "Darkest Hour Net", MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
+}
+
 static SOCKET make_udp(WORD port)
 {
     SOCKET s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -771,11 +786,14 @@ static HRESULT WINAPI dp_Open(DP *dp, LPDPSESSIONDESC2 sd, DWORD flags)
         int ok = dp->udp != INVALID_SOCKET && bind(dp->lsock, (struct sockaddr *)&a, sizeof a) == 0 && listen(dp->lsock, 8) == 0;
         if (ok) set_nonblocking(dp->lsock);
         if (!ok) {
-            logf_("net: cannot listen on port %u (err %d)", dp->port, WSAGetLastError());
+            int err = WSAGetLastError();
+            WORD port = dp->port;
+            logf_("net: cannot listen on port %u (err %d)", port, err);
             if (dp->lsock != INVALID_SOCKET) closesocket(dp->lsock);
             dp->lsock = INVALID_SOCKET;
             if (dp->udp == INVALID_SOCKET) dp->udp = make_udp(0);
             LeaveCriticalSection(&dp->cs);
+            host_failed_box(port, err);
             return DPERR_CANNOTCREATESERVER;
         }
         dp->role = ROLE_HOST;

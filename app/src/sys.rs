@@ -17,6 +17,22 @@ fn output(cmd: &mut Command) -> Option<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// Why hosting on `port` would fail right now (another program uses it), or None if free.
+/// The game needs both TCP and UDP on the port.
+pub fn port_problem(port: u16) -> Option<String> {
+    let any = std::net::Ipv4Addr::UNSPECIFIED;
+    let tcp = std::net::TcpListener::bind((any, port)).err();
+    let udp = std::net::UdpSocket::bind((any, port)).err();
+    let used = |e: &std::io::Error| e.kind() == std::io::ErrorKind::AddrInUse;
+    match (tcp, udp) {
+        (None, None) => None,
+        (Some(e), _) | (_, Some(e)) if used(&e) => {
+            Some(format!("Port {port} is used by another program on this computer, so hosting will not work. Close that program or choose another port."))
+        }
+        (Some(e), _) | (_, Some(e)) => Some(format!("Port {port} cannot be used for hosting: {e}")),
+    }
+}
+
 /// Is Darkest Hour running (on this machine)?
 pub fn game_running() -> bool {
     #[cfg(windows)]

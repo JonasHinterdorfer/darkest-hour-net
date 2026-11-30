@@ -106,6 +106,7 @@ dhnet logs).
       check, multiplayer fix on/off, display 1366x768 / 1600x900 / original,
       fullscreen/window, Play (Lutris or exe), Tailscale IP + copy, open folder/log,
       update outdated files, remove all. Tested on Linux (Xvfb) and Windows (VM).
-- [ ] Warn when the host port is busy (read dhnet.log or test-bind the port)
+- [x] Warn when the host port is busy (app test-binds TCP+UDP while the game is closed;
+      the shim shows a message box when Host fails) + host port setting (0.2.2)
 - [ ] Linux desktop entry / icon; Windows icon + version resource
 - [ ] Later pages: saves/rejoin (stage 2), host/server (stage 3), dhnet.ini settings

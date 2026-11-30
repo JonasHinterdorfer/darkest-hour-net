@@ -19,8 +19,8 @@ in [docs/plan.md](docs/plan.md).
 1. **Rejoin a running game.** Today nobody can join once the game has started, so a player
    who drops out cannot come back. Plan: the host sends the current save to the joining
    player automatically, and the game lets them back in.
-2. **Clearer errors.** Tell the player in the app when hosting fails (port already in use)
-   or a join finds nothing, instead of only writing it to the log.
+2. **Clearer errors.** Done for hosting (0.2.2: port warning, message in game, port setting).
+   Still to do: say why a join found nothing.
 3. **Polish the app.** Icon, a Linux desktop entry, a settings page for `dhnet.ini`
    (port, extra hosts).
 

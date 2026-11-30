@@ -3,7 +3,7 @@
 #include <windows.h>
 #include <dplay.h>
 
-#define DHNET_VERSION "0.2.1"
+#define DHNET_VERSION "0.2.2"
 
 void logf_(const char *fmt, ...);
 void guid_str(const GUID *g, char *out);

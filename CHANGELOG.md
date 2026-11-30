@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2
+- Host port can be set in the app (Host port field). The Copy button and the hints then
+  include the port for joining players (`IP:port`).
+- The app warns when the host port is used by another program, before you start the game.
+- When hosting fails in the game, a message says why and what to do (before, the game
+  just stayed in the menu).
+- No change to the connection itself; plays with 0.2.0 and 0.2.1.
+
 ## 0.2.1
 - App update on Linux: the app now starts again by itself after updating (0.2.0 closed
   instead; starting it by hand showed it was already updated).
