@@ -126,3 +126,18 @@ Defender) or NAT breaks the join. Most likely cause of the Tailscale failure
   X driver fails to load, page fault at 0x411c23 after window creation fails.
 - System wine 11.23 on a reflinked prefix copy upgrades the prefix on first
   start and shows the wine-mono prompt (disabled with `mscoree,mshtml=`).
+
+## Stage 1 transport (verified 2026-11-30, headless, one machine)
+`DHNET_MODE=net` (the default): dhnet.dll implements IDirectPlay4A and
+IDirectPlayLobby3A itself; the system dplayx is never loaded.
+- `tools/test-lan.sh lan`: discovery by broadcast, join, scenario, start, play. OK.
+- `tools/test-lan.sh ip`: client types the host's Tailscale IP. OK (~33k messages
+  in the first 30 s of play).
+- System messages produced match native sizes exactly: CREATEPLAYERORGROUP 58 bytes,
+  SETSESSIONDESC 94 bytes.
+- Methods the game used in these runs: all implemented, no UNIMPLEMENTED in the logs.
+- Bug found and fixed: the network thread blocked in recvfrom() while holding the
+  lock (a socket handle was reused after Open recreated the UDP socket). All sockets
+  are non-blocking now.
+- At game start the host sets session flags 0x61 (JOINDISABLED | NEWPLAYERSDISABLED);
+  our host refuses joins then (DPERR_NONEWPLAYERS), same as native. Rejoin = stage 2.

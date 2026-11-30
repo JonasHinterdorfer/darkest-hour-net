@@ -6,7 +6,9 @@
 - [x] Stage 0: `dhnet.dll` logging proxy, loaded through reg-free COM, game runs with it
 - [x] Two-instance host/join trace (headless, one machine): works with stock DirectPlay; `tools/test-lan.sh`
 - [ ] Display: scaling options (lowered: the user plays at 1920x1080 and is fine with it; friends use ~1210 via the launcher)
-- [ ] Stage 1: own DirectPlay transport
+- [x] Stage 1: own DirectPlay transport (net mode), one machine verified
+- [ ] Stage 1: cross-machine test over Tailscale (second laptop, `tools/test-remote.sh`)
+- [ ] Stage 1: Proton/umu run, Windows run
 - [ ] Launcher (`play`, `launcher.toml`)
 
 ## Delivery mechanism (decided from the evidence)
@@ -86,3 +88,12 @@ game runs fullscreen in its own nested X server, so this matters less.
 logs in `logs/NAME/`. Next: `tools/test-lan.sh` (two prefixes/game dirs via
 btrfs reflinks, two displays, scripted clicks for host/join, collect both
 dhnet logs).
+
+## Stage 1 as built (protocol v1)
+- Port: TCP+UDP `DHNET_PORT` (default 2300) on the host only. Clients need no inbound ports.
+- UDP: `DHN1` magic, ENUM_REQ {app guid} -> ENUM_REPLY {tcp port, session}. Targets:
+  the IP typed in Internet mode, else broadcast + 127.0.0.1 + `DHNET_HOSTS`.
+- TCP frames: u32 len, u8 type: JOIN, WELCOME {session, players}, REFUSE {hr},
+  PLAYER_ADD, PLAYER_DEL, DATA {from, to, flags, payload}, SESSDESC.
+- Host relays everything; DPIDs are random per player (never 0/1).
+- Env: DHNET_MODE (net|proxy|fail), DHNET_PORT, DHNET_HOSTS, DHNET_TRACE (1 = log data, 2 = every call), DHNET_LOG.

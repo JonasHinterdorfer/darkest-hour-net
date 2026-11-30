@@ -22,7 +22,7 @@ LOG=$PROJ/logs/$NAME; mkdir -p "$LOG"
 WINE=${WINE:-/usr/bin/wine}   # system wine by default; WINE=<proton>/files/bin/wine needs the steam runtime
 
 if [[ $SHIM == on ]]; then
-  make -s -C "$PROJ/shim"
+  if command -v i686-w64-mingw32-gcc >/dev/null; then make -s -C "$PROJ/shim"; fi
   cp "$PROJ/build/dhnet.dll" "$GAME/dhnet.dll"
   cp "$PROJ/shim/Darkest Hour.exe.manifest" "$GAME/"
 else

@@ -6,6 +6,17 @@
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
       mingw32 = pkgs.pkgsCross.mingw-msvcrt-i686;
     in {
+      # Test machine without system wine (e.g. the second laptop): wine from Nix + headless display.
+      devShells.x86_64-linux.remote = pkgs.mkShell {
+        packages = with pkgs; [ wineWow64Packages.stable xvfb-run xorg.xvfb xdotool imagemagick python3 gnumake ];
+        shellHook = ''
+          export PROJ=$PWD
+          export XDG_CACHE_HOME=$PROJ/.local/cache
+          export XDG_DATA_HOME=$PROJ/.local/share
+          export XDG_CONFIG_HOME=$PROJ/.local/config
+          export WINE=$(command -v wine)
+        '';
+      };
       devShells.x86_64-linux.default = pkgs.mkShell {
         # System (pacman) on purpose: wine, docker, gamescope. Everything else here.
         packages = with pkgs; [
