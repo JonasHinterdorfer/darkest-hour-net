@@ -77,3 +77,46 @@
     M(17, UnregisterApplication, 2)     \
     M(18, WaitForConnectionSettings, 1)
 #define LOBBY_NSLOTS 19
+
+/* Parameter-list helpers by arity: P = params, T = types, A = call args, L = initializer list. */
+#define P0
+#define P1 , DWORD a1
+#define P2 P1, DWORD a2
+#define P3 P2, DWORD a3
+#define P4 P3, DWORD a4
+#define P5 P4, DWORD a5
+#define P6 P5, DWORD a6
+#define P7 P6, DWORD a7
+#define P8 P7, DWORD a8
+#define P9 P8, DWORD a9
+#define T0
+#define T1 , DWORD
+#define T2 T1, DWORD
+#define T3 T2, DWORD
+#define T4 T3, DWORD
+#define T5 T4, DWORD
+#define T6 T5, DWORD
+#define T7 T6, DWORD
+#define T8 T7, DWORD
+#define T9 T8, DWORD
+#define A0
+#define A1 , a1
+#define A2 A1, a2
+#define A3 A2, a3
+#define A4 A3, a4
+#define A5 A4, a5
+#define A6 A5, a6
+#define A7 A6, a7
+#define A8 A7, a8
+#define A9 A8, a9
+#define L0 0
+#define L1 a1
+#define L2 L1, a2
+#define L3 L2, a3
+#define L4 L3, a4
+#define L5 L4, a5
+#define L6 L5, a6
+#define L7 L6, a7
+#define L8 L7, a8
+#define L9 L8, a9
+

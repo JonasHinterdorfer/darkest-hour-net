@@ -1,4 +1,4 @@
-/* dhnet.dll - stage 0: logging proxy for DirectPlay 4 (dplayx).
+/* dhnet.dll - DirectPlay 4 replacement for Darkest Hour (this file: DLL glue + logging proxy).
  *
  * Darkest Hour creates DirectPlay through CoCreateInstance(CLSID_DirectPlay,
  * IID_IDirectPlay4A) and CoCreateInstance(CLSID_DirectPlayLobby,
@@ -8,7 +8,8 @@
  *
  * Environment:
  *   DHNET_LOG   log file path (default: dhnet.log next to this DLL)
- *   DHNET_MODE  "proxy" (default) or "fail" (log and refuse to create objects)
+ *   DHNET_MODE  "net" (default: our own transport, see net.c),
+ *               "proxy" (wrap the system dplayx and log) or "fail" (refuse objects)
  */
 #define WIN32_LEAN_AND_MEAN
 #define INITGUID
@@ -19,16 +20,17 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include "methods.h"
+#include "dhnet.h"
 
 static HMODULE g_self, g_real;
 static CRITICAL_SECTION g_lock;
 static FILE *g_log;
-static int g_fail_mode;
+static int g_fail_mode, g_proxy_mode;
 static LONG g_nomsg_count;
 
 /* ---------- logging ---------- */
 
-static void logf_(const char *fmt, ...)
+void logf_(const char *fmt, ...)
 {
     if (!g_log) return;
     va_list ap;
@@ -42,7 +44,7 @@ static void logf_(const char *fmt, ...)
     LeaveCriticalSection(&g_lock);
 }
 
-static void guid_str(const GUID *g, char *out)
+void guid_str(const GUID *g, char *out)
 {
     if (IsBadReadPtr(g, sizeof *g)) { strcpy(out, "{null}"); return; }
     sprintf(out, "{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}",
@@ -50,7 +52,7 @@ static void guid_str(const GUID *g, char *out)
             g->Data4[3], g->Data4[4], g->Data4[5], g->Data4[6], g->Data4[7]);
 }
 
-static void hexdump(const char *tag, const void *data, DWORD size)
+void hexdump(const char *tag, const void *data, DWORD size)
 {
     char line[3 * 64 + 1];
     const BYTE *b = data;
@@ -61,12 +63,12 @@ static void hexdump(const char *tag, const void *data, DWORD size)
     logf_("    %s [%lu] %s%s", tag, size, line, size > n ? "..." : "");
 }
 
-static const char *ansi_or_null(const char *s)
+const char *ansi_or_null(const char *s)
 {
     return (s && !IsBadStringPtrA(s, 256)) ? s : "(null)";
 }
 
-static void log_session(const char *tag, const DPSESSIONDESC2 *sd)
+void log_session(const char *tag, const DPSESSIONDESC2 *sd)
 {
     char gi[40], ga[40];
     if (!sd || IsBadReadPtr(sd, sizeof *sd)) { logf_("    %s <none>", tag); return; }
@@ -234,47 +236,6 @@ static void lobby_post(Proxy *p, int idx, const char *name, DWORD *a, int n, DWO
 
 /* ---------- generated wrappers ---------- */
 
-#define P0
-#define P1 , DWORD a1
-#define P2 P1, DWORD a2
-#define P3 P2, DWORD a3
-#define P4 P3, DWORD a4
-#define P5 P4, DWORD a5
-#define P6 P5, DWORD a6
-#define P7 P6, DWORD a7
-#define P8 P7, DWORD a8
-#define P9 P8, DWORD a9
-#define T0
-#define T1 , DWORD
-#define T2 T1, DWORD
-#define T3 T2, DWORD
-#define T4 T3, DWORD
-#define T5 T4, DWORD
-#define T6 T5, DWORD
-#define T7 T6, DWORD
-#define T8 T7, DWORD
-#define T9 T8, DWORD
-#define A0
-#define A1 , a1
-#define A2 A1, a2
-#define A3 A2, a3
-#define A4 A3, a4
-#define A5 A4, a5
-#define A6 A5, a6
-#define A7 A6, a7
-#define A8 A7, a8
-#define A9 A8, a9
-#define L0 0
-#define L1 a1
-#define L2 L1, a2
-#define L3 L2, a3
-#define L4 L3, a4
-#define L5 L4, a5
-#define L6 L5, a6
-#define L7 L6, a7
-#define L8 L7, a8
-#define L9 L8, a9
-
 #define DEFINE_WRAPPER(prefix, idx, name, n)                                         \
     static DWORD WINAPI prefix##_##name(Proxy *p P##n)                               \
     {                                                                                \
@@ -379,6 +340,7 @@ HRESULT WINAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void **out)
     logf_("DllGetClassObject(clsid=%s riid=%s)%s", c, i, g_fail_mode ? " [fail mode]" : "");
     *out = NULL;
     if (g_fail_mode) return CLASS_E_CLASSNOTAVAILABLE;
+    if (!g_proxy_mode) return net_get_class_object(rclsid, riid, out);
     if (FAILED(load_real())) return CLASS_E_CLASSNOTAVAILABLE;
 
     HRESULT (WINAPI *real_gco)(REFCLSID, REFIID, void **) =
@@ -412,12 +374,16 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
             strcpy(slash ? slash + 1 : path, "dhnet.log");
         }
         g_log = fopen(path, "a");
-        if (GetEnvironmentVariableA("DHNET_MODE", mode, sizeof mode) && !lstrcmpiA(mode, "fail"))
-            g_fail_mode = 1;
+        if (GetEnvironmentVariableA("DHNET_MODE", mode, sizeof mode)) {
+            if (!lstrcmpiA(mode, "fail")) g_fail_mode = 1;
+            else if (!lstrcmpiA(mode, "proxy")) g_proxy_mode = 1;
+        }
         init_vtables();
-        logf_("dhnet attach (build " __DATE__ " " __TIME__ ") mode=%s", g_fail_mode ? "fail" : "proxy");
+        logf_("dhnet attach (version " DHNET_VERSION ") mode=%s",
+              g_fail_mode ? "fail" : g_proxy_mode ? "proxy" : "net");
     } else if (reason == DLL_PROCESS_DETACH) {
         logf_("dhnet detach");
+        net_shutdown();
         if (g_log) fclose(g_log);
     }
     return TRUE;

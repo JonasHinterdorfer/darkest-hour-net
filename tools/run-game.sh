@@ -5,13 +5,13 @@
 #   -g DIR      game dir (default work/game)
 #   -p DIR      wine prefix (default work/prefix/pfx)
 #   -s on|off   install the dhnet shim + manifest into the game dir (default on)
-#   -m MODE     DHNET_MODE: proxy|fail (default proxy)
+#   -m MODE     DHNET_MODE: net|proxy|fail (default net)
 #   -t CHANNELS extra WINEDEBUG channels (default: +loaddll)
 #   -r WxH      Xvfb screen size (default 1920x1080)
 # Logs go to logs/NAME/: wine.log, dhnet.log, xvfb.log. Prints the PID of wine.
 set -euo pipefail
 PROJ=$(cd "$(dirname "$0")/.." && pwd)
-DISP=90 GAME=$PROJ/work/game PREFIX=$PROJ/work/prefix-sys SHIM=on MODE=proxy TRACE=+loaddll RES=1920x1080
+DISP=90 GAME=$PROJ/work/game PREFIX=$PROJ/work/prefix-sys SHIM=on MODE=${DHNET_MODE:-net} TRACE=+loaddll RES=1920x1080
 while getopts d:g:p:s:m:t:r: o; do case $o in
   d) DISP=$OPTARG;; g) GAME=$(realpath "$OPTARG");; p) PREFIX=$(realpath "$OPTARG");;
   s) SHIM=$OPTARG;; m) MODE=$OPTARG;; t) TRACE=$OPTARG;; r) RES=$OPTARG;;
