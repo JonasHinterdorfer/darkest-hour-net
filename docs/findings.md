@@ -214,7 +214,10 @@ IDirectPlayLobby3A itself; the system dplayx is never loaded.
 - **The game transfers saves itself**: if a player lacks the save, the host sends it
   bzip2-compressed (libbz2.dll) as ~2 KB messages (11.1 MB save -> 326 x 2072 bytes,
   ~670 KB, a few seconds); the client writes NAME.eug. A player who already has an
-  identical file gets nothing. Loading the save and playing on works over dhnet
+  identical file gets nothing. A player with a DIFFERENT file of the same name gets the
+  host's file too, and the game overwrites theirs without asking (verified: client's
+  "United Kingdom_1936_January_21.eug" replaced by a 1933 save, host picked it, the client
+  received the host's version and showed the 1936 save, logs/rejoin6). Loading the save and playing on works over dhnet
   (UK/France, played from 21 Jan to mid-Feb 1936).
 - Catch: the pick is announced once. A player who joins after it sees "No scenario chosen
   by host" until the host picks again. Since 0.2.3 the host shim keeps the last 0x0002
