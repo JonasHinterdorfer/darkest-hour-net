@@ -1,0 +1,38 @@
+# Windows test VM (dockur/windows, KVM). Windows 11 Enterprise evaluation (90 days; rebuild when it expires).
+#   docker compose -f vm/compose.yml up -d      # first start downloads + installs unattended (~30-60 min)
+#   docker compose -f vm/compose.yml down
+# Disk/state: work/vm/storage (gitignored). Shared folder: work/vm-share -> Z: in Windows.
+# Display: raw VNC on localhost:5900 (driven by vncdotool from the devshell).
+services:
+  windows:
+    image: dockurr/windows
+    container_name: dh-windows
+    environment:
+      VERSION: "11e"
+      RAM_SIZE: "6G"
+      CPU_CORES: "4"
+      DISK_SIZE: "40G"
+      USERNAME: "tester"
+      PASSWORD: "tester"
+      LANGUAGE: "English"
+      REGION: "en-US"
+      KEYBOARD: "en-US"
+      DISPLAY: "vnc"
+      LOG: "Y"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - 127.0.0.1:8006:8006
+      - 127.0.0.1:5900:5900
+      - 127.0.0.1:3389:3389/tcp
+      - 2300:2300/tcp     # dhnet host port when Windows hosts
+      - 2300:2300/udp
+    volumes:
+      - ../work/vm/storage:/storage
+      - ../work/vm-share:/shared
+      - ./oem:/oem
+    restart: "no"
+    stop_grace_period: 2m

@@ -47,6 +47,15 @@ itself, never `pfx` (copying `pfx` produces a symlink back into the parent).
   they never touch the user's desktop; driven with xdotool, screenshots with
   `magick import -window root`.
 
-## Windows VM
-dockur/windows via a compose file in the project, Win11 Enterprise eval, disk
-under `work/vm/` (gitignored). Set up later, once the Linux path works.
+## Windows VM (set up 2026-11-30)
+- `vm/compose.yml`: dockurr/windows, VERSION 11e (Windows 11 Enterprise Evaluation,
+  90 days, rebuild when it expires), 6 GB RAM, 4 cores, 40 GB disk.
+- State in `work/vm/storage` (gitignored, `chattr +C` because btrfs CoW hurts VM disks).
+- `work/vm-share` -> `Z:` in Windows: game copy (no Kaiserreich) + release zip.
+- `vm/oem/install.bat` runs once after setup: enables LegacyComponents/DirectPlay
+  (baseline only), opens the firewall for port 2300.
+- Ports: VNC 127.0.0.1:5900 (driven with `tools/vm.sh`, vncdotool from the flake),
+  web viewer 127.0.0.1:8006, RDP 127.0.0.1:3389, game port 2300 tcp+udp published.
+- The Docker image itself lives in Docker's own storage (/var/lib/docker), the only
+  thing outside the project.
+- Windows login: tester / tester (local test VM only).

@@ -26,6 +26,7 @@
           ghidra radare2
           wireshark-cli tcpdump socat nmap   # tshark, tcpdump, socat, ncat
           xvfb-run xorg.xvfb xdotool imagemagick xorg.xwininfo   # headless test display + input
+          python3Packages.vncdotool                              # drive the Windows VM over VNC
           (python3.withPackages (ps: with ps; [ pefile capstone ]))
         ];
         shellHook = ''
