@@ -5,10 +5,11 @@
     let
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
       mingw32 = pkgs.pkgsCross.mingw-msvcrt-i686;
+      mingw64 = pkgs.pkgsCross.mingw-msvcrt-x86_64;
     in {
       # Test machine without system wine (e.g. the second laptop): wine from Nix + headless display.
       devShells.x86_64-linux.remote = pkgs.mkShell {
-        packages = with pkgs; [ wineWow64Packages.stable xvfb-run xorg.xvfb xdotool imagemagick python3 gnumake ];
+        packages = with pkgs; [ wineWow64Packages.stable xvfb-run xvfb xdotool imagemagick python3 gnumake ];
         shellHook = ''
           export PROJ=$PWD
           export XDG_CACHE_HOME=$PROJ/.local/cache
@@ -25,9 +26,11 @@
           xxd file binutils
           ghidra radare2
           wireshark-cli tcpdump socat nmap   # tshark, tcpdump, socat, ncat
-          xvfb-run xorg.xvfb xdotool imagemagick xorg.xwininfo   # headless test display + input
+          xvfb-run xvfb xdotool imagemagick xwininfo   # headless test display + input
           python3Packages.vncdotool                              # drive the Windows VM over VNC
           (python3.withPackages (ps: with ps; [ pefile capstone ]))
+          rustup                      # app/: toolchain + windows-gnu target live in .local/
+          mingw64.buildPackages.gcc   # x86_64-w64-mingw32-gcc: linker for the Windows app build
         ];
         shellHook = ''
           export PROJ=$PWD
@@ -38,6 +41,13 @@
           export GAME_DIR="$PROJ/work/game"
           export PYTHONDONTWRITEBYTECODE=1
           export _JAVA_OPTIONS="-Duser.home=$PROJ/.local/home"
+          export RUSTUP_HOME=$PROJ/.local/rustup CARGO_HOME=$PROJ/.local/cargo
+          export PATH=$CARGO_HOME/bin:$PATH
+          # Linux app: link with the system compiler so the binary is a plain Arch binary
+          # (system glibc, dlopens the system's Wayland/X11/GL libraries).
+          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=/usr/bin/cc
+          export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
+          export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="-L native=${mingw64.windows.pthreads}/lib"
         '';
       };
     };

@@ -1,0 +1,21 @@
+[package]
+name = "dhmanager"
+version = "0.1.0"
+edition = "2021"
+description = "Darkest Hour Manager: multiplayer fix, display scaling, launching"
+license = "MIT"
+
+[dependencies]
+eframe = { version = "0.33", default-features = false, features = ["glow", "wayland", "x11", "default_fonts"] }
+sha2 = "0.10"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+dirs = "6"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+codegen-units = 1

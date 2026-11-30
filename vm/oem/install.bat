@@ -8,3 +8,5 @@ netsh advfirewall firewall add rule name="dhnet 2300 tcp" dir=in action=allow pr
 netsh advfirewall firewall add rule name="dhnet 2300 udp" dir=in action=allow protocol=UDP localport=2300
 rem Show file extensions (easier to drive by hand).
 reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" /v HideFileExt /t REG_DWORD /d 0 /f
+rem The shared folder is written from the host: no SMB client caching, so new/changed files show at once.
+for %%v in (DirectoryCacheLifetime FileNotFoundCacheLifetime FileInfoCacheLifetime) do reg add HKLM\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters /v %%v /t REG_DWORD /d 0 /f
