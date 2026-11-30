@@ -7,7 +7,7 @@ What it does
   No game files are changed; nothing is installed into Windows or Wine.
 
 Install
-  Windows:  double-click install.bat (asks for the game folder), or
+  Windows:  double-click install.bat (asks for the game folder and display size), or
             install.bat "C:\GOG Games\Darkest Hour"
   Linux (Lutris/Wine/Proton):
             ./install.sh "/path/to/drive_c/GOG Games/Darkest Hour"

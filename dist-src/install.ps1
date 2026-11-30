@@ -8,6 +8,7 @@ param([string]$Game, [string]$Display = "", [switch]$Uninstall)
 $ErrorActionPreference = "Stop"
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Supported = "7A1AE8BB802377B6C9EC808F420ACE58475D1816464390422CF97AD450A51EB4"
+$Interactive = -not $Game
 if (-not $Game) {
   foreach ($c in "C:\GOG Games\Darkest Hour", "C:\Program Files (x86)\GOG Galaxy\Games\Darkest Hour") { if (Test-Path "$c\Darkest Hour.exe") { $Game = $c; break } }
   $in = Read-Host "Darkest Hour folder [$Game]"; if ($in) { $Game = $in.Trim('"') }
@@ -31,6 +32,16 @@ function Display-Off {
 if ($Uninstall) {
   Remove-Item -ErrorAction SilentlyContinue (Join-Path $Game "dhnet.dll"), (Join-Path $Game "Darkest Hour.exe.manifest")
   Display-Off; Write-Host "Removed dhnet. dhnet.ini and dhnet.log were kept."; exit 0
+}
+if ($Interactive -and -not $Display) {
+  Write-Host ""
+  Write-Host "Bigger menus and text? The game renders smaller and the picture is scaled to your screen."
+  Write-Host "  1 = 1366x768  (everything 1.4x larger, recommended for 1920x1080 screens)"
+  Write-Host "  2 = 1600x900  (1.2x larger, more map visible)"
+  Write-Host "  3 = keep the current display settings"
+  Write-Host "  4 = remove the scaling, restore the old resolution"
+  $Display = @{ "1" = "1366x768"; "2" = "1600x900"; "3" = ""; "4" = "off" }[(Read-Host "Choice [1]").Trim() -replace '^$', '1']
+  if ($Display -eq $null) { Write-Host "Unknown choice."; exit 2 }
 }
 $hash = (Get-FileHash $Exe -Algorithm SHA256).Hash
 if ($hash -ne $Supported) { Write-Host "This Darkest Hour.exe is not the tested GOG 1.05.2 build ($hash). Not installing."; exit 1 }
