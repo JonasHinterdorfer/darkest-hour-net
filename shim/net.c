@@ -93,11 +93,6 @@ static DP *g_active; /* for shutdown */
 
 /* ---------- small helpers ---------- */
 
-static DWORD env_dword(const char *name, DWORD def)
-{
-    char v[32];
-    return GetEnvironmentVariableA(name, v, sizeof v) ? strtoul(v, NULL, 0) : def;
-}
 
 static void copy_name(char *dst, const char *src)
 {
@@ -542,7 +537,7 @@ static void send_enum_queries(DP *dp)
     sendto(dp->udp, (char *)&q, sizeof q, 0, (struct sockaddr *)&to, sizeof to);
     to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     sendto(dp->udp, (char *)&q, sizeof q, 0, (struct sockaddr *)&to, sizeof to);
-    if (GetEnvironmentVariableA("DHNET_HOSTS", hosts, sizeof hosts))
+    if (cfg_str("hosts", NULL, hosts, sizeof hosts))
         for (tok = strtok(hosts, ",; "); tok; tok = strtok(NULL, ",; "))
             if (resolve(tok, &to, dp->port)) sendto(dp->udp, (char *)&q, sizeof q, 0, (struct sockaddr *)&to, sizeof to);
 }
@@ -1021,9 +1016,9 @@ static HRESULT create_dp(REFIID riid, void **out)
     dp->vtbl = g_net_dp_vtbl; dp->ref = 1;
     InitializeCriticalSection(&dp->cs);
     dp->udp = dp->lsock = INVALID_SOCKET;
-    dp->port = (WORD)env_dword("DHNET_PORT", 2300);
+    dp->port = (WORD)cfg_dword("port", 2300);
     dp->welcome_evt = CreateEventA(NULL, FALSE, FALSE, NULL);
-    g_trace = env_dword("DHNET_TRACE", 0);
+    g_trace = cfg_dword("trace", 0);
     g_active = dp;
     HRESULT hr = dp_QueryInterface(dp, riid, out);
     dp_Release(dp);

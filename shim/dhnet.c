@@ -28,6 +28,28 @@ static FILE *g_log;
 static int g_fail_mode, g_proxy_mode;
 static LONG g_nomsg_count;
 
+/* ---------- configuration ---------- */
+
+static char g_ini[MAX_PATH];
+
+/* Setting lookup: environment DHNET_<KEY> first, then [dhnet] <key> in dhnet.ini next to the DLL. */
+int cfg_str(const char *key, const char *def, char *out, int n)
+{
+    char env[64] = "DHNET_";
+    int i;
+    for (i = 0; key[i] && i < 50; i++) env[6 + i] = (key[i] >= 'a' && key[i] <= 'z') ? key[i] - 32 : key[i];
+    env[6 + i] = 0;
+    if (GetEnvironmentVariableA(env, out, n)) return 1;
+    GetPrivateProfileStringA("dhnet", key, def ? def : "", out, n, g_ini);
+    return out[0] != 0;
+}
+
+DWORD cfg_dword(const char *key, DWORD def)
+{
+    char v[32];
+    return cfg_str(key, NULL, v, sizeof v) ? strtoul(v, NULL, 0) : def;
+}
+
 /* ---------- logging ---------- */
 
 void logf_(const char *fmt, ...)
@@ -363,18 +385,19 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
-        char path[MAX_PATH], mode[32];
+        char path[MAX_PATH], mode[32], *slash;
         g_self = inst;
         DisableThreadLibraryCalls(inst);
         InitializeCriticalSection(&g_lock);
-        if (!GetEnvironmentVariableA("DHNET_LOG", path, sizeof path)) {
-            char *slash;
-            GetModuleFileNameA(inst, path, sizeof path);
-            slash = strrchr(path, '\\');
-            strcpy(slash ? slash + 1 : path, "dhnet.log");
+        GetModuleFileNameA(inst, g_ini, sizeof g_ini);
+        slash = strrchr(g_ini, '\\');
+        strcpy(slash ? slash + 1 : g_ini, "dhnet.ini");
+        if (!cfg_str("log", NULL, path, sizeof path)) {
+            strcpy(path, g_ini);
+            strcpy(path + strlen(path) - 3, "log");
         }
-        g_log = fopen(path, "a");
-        if (GetEnvironmentVariableA("DHNET_MODE", mode, sizeof mode)) {
+        if (lstrcmpiA(path, "off")) g_log = fopen(path, "a");
+        if (cfg_str("mode", NULL, mode, sizeof mode)) {
             if (!lstrcmpiA(mode, "fail")) g_fail_mode = 1;
             else if (!lstrcmpiA(mode, "proxy")) g_proxy_mode = 1;
         }

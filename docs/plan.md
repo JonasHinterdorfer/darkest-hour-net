@@ -7,9 +7,11 @@
 - [x] Two-instance host/join trace (headless, one machine): works with stock DirectPlay; `tools/test-lan.sh`
 - [ ] Display: scaling options (lowered: the user plays at 1920x1080 and is fine with it; friends use ~1210 via the launcher)
 - [x] Stage 1: own DirectPlay transport (net mode), one machine verified
-- [ ] Stage 1: cross-machine test over Tailscale (second laptop, `tools/test-remote.sh`)
-- [ ] Stage 1: Proton/umu run, Windows run
-- [ ] Launcher (`play`, `launcher.toml`)
+- [x] Stage 1: cross-machine test over Tailscale (second laptop, `tools/test-remote.sh`)
+- [x] Stage 1: Proton/umu run (mixed Proton host + Wine client)
+- [ ] Windows run (VM), install.bat untested
+- [x] Release zip: `tools/make-dist.sh` -> dist/dhnet-<v>.zip (dll, manifest, dhnet.ini, install.sh/.bat, README)
+- [ ] Launcher: probably unnecessary for play (Lutris starts the exe and picks up the overlay; settings live in dhnet.ini). Revisit for save backup / headless host.
 
 ## Delivery mechanism (decided from the evidence)
 The game obtains DirectPlay only via `CoCreateInstance(CLSID_DirectPlay /

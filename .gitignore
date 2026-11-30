@@ -9,3 +9,4 @@ result
 !shim/**/*.def
 build/
 shim/compile_flags.txt
+dist/
