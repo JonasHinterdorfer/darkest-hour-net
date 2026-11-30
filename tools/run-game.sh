@@ -8,13 +8,16 @@
 #   -m MODE     DHNET_MODE: net|proxy|fail (default net)
 #   -t CHANNELS extra WINEDEBUG channels (default: +loaddll)
 #   -r WxH      Xvfb screen size (default 1920x1080)
+#   -P          run through umu-run + GE-Proton like Lutris does (prefix default work/prefix)
+#               PROTONPATH overrides the Proton build; the umu runtime is not updated
 # Logs go to logs/NAME/: wine.log, dhnet.log, xvfb.log. Prints the PID of wine.
 set -euo pipefail
 PROJ=$(cd "$(dirname "$0")/.." && pwd)
 DISP=90 GAME=$PROJ/work/game PREFIX=$PROJ/work/prefix-sys SHIM=on MODE=${DHNET_MODE:-net} TRACE=+loaddll RES=1920x1080
-while getopts d:g:p:s:m:t:r: o; do case $o in
-  d) DISP=$OPTARG;; g) GAME=$(realpath "$OPTARG");; p) PREFIX=$(realpath "$OPTARG");;
-  s) SHIM=$OPTARG;; m) MODE=$OPTARG;; t) TRACE=$OPTARG;; r) RES=$OPTARG;;
+PROTON_MODE=0 PREFIX_SET=0
+while getopts d:g:p:s:m:t:r:P o; do case $o in
+  d) DISP=$OPTARG;; g) GAME=$(realpath "$OPTARG");; p) PREFIX=$(realpath "$OPTARG"); PREFIX_SET=1;;
+  s) SHIM=$OPTARG;; m) MODE=$OPTARG;; t) TRACE=$OPTARG;; r) RES=$OPTARG;; P) PROTON_MODE=1;;
   *) sed -n '2,12p' "$0"; exit 2;; esac; done
 shift $((OPTIND-1)); NAME=${1:?instance name}
 LOG=$PROJ/logs/$NAME; mkdir -p "$LOG"
@@ -45,5 +48,13 @@ export DHNET_MODE=$MODE
 export WINEDLLOVERRIDES="mscoree,mshtml=${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"   # no mono/gecko prompts
 : >"$LOG/dhnet.log"
 cd "$GAME"
-setsid "$WINE" "Darkest Hour.exe" >"$LOG/wine.log" 2>&1 &
+if [[ $PROTON_MODE == 1 ]]; then
+  [[ $PREFIX_SET == 1 ]] || export WINEPREFIX=$PROJ/work/prefix
+  export PROTONPATH=${PROTONPATH:-$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton11-12-x86_64}
+  export GAMEID=${GAMEID:-umu-default} UMU_RUNTIME_UPDATE=0
+  export PROTON_LOG_DIR=$LOG
+  setsid python3 "$HOME/.local/share/lutris/runtime/umu/umu-run" "$GAME/Darkest Hour.exe" >"$LOG/wine.log" 2>&1 &
+else
+  setsid "$WINE" "Darkest Hour.exe" >"$LOG/wine.log" 2>&1 &
+fi
 echo $!

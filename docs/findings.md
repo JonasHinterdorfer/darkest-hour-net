@@ -141,3 +141,16 @@ IDirectPlayLobby3A itself; the system dplayx is never loaded.
   are non-blocking now.
 - At game start the host sets session flags 0x61 (JOINDISABLED | NEWPLAYERSDISABLED);
   our host refuses joins then (DPERR_NONEWPLAYERS), same as native. Rejoin = stage 2.
+
+## Cross-machine and Proton (verified 2026-11-30)
+- laptop A (host, system wine 11.23) <-> laptop B (client, Nix wine 11.0, FRESH prefix
+  without native DirectPlay), different physical networks, Tailscale via DERP relay
+  "fra": join, 1936 start, played to 17 Jan 1936, ~80k messages each way, no errors
+  (`tools/test-remote.sh <ssh-host>`, logs/test-remote-20261130-103712).
+- Host under umu-run + GE-Proton11-12 on a copy of the Lutris prefix, client under
+  system wine, Internet mode via Tailscale IP: scenario loaded on both, messages flow
+  (logs/test-ip-20261130-111832). The manifest + dhnet.dll load under Proton too.
+- Headless Proton quirks (test-only): windowed mode on a 16-bit Xvfb crashes
+  (no GL pixel format in the container), so the Proton instance runs fullscreen on
+  24-bit Xvfb; its menu UI is 40 px higher than in windowed mode (HOST_DY=-40), and
+  the root-window screenshot of the first frames is scrambled.
