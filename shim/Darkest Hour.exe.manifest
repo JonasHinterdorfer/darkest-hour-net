@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Registration-free COM: route DirectPlay 4 and DirectPlay Lobby to dhnet.dll. -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="DarkestHour.dhnet" version="1.0.0.0" processorArchitecture="x86"/>
+  <file name="dhnet.dll">
+    <comClass clsid="{D1EB6D20-8923-11D0-9D97-00A0C90A43CB}" threadingModel="Both" description="DirectPlay Object"/>
+    <comClass clsid="{2FE8F810-B2A5-11D0-A787-0000F803ABFC}" threadingModel="Both" description="DirectPlayLobby Object"/>
+  </file>
+</assembly>

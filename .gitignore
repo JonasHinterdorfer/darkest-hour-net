@@ -1,0 +1,11 @@
+# Never commit game files or anything copied from them
+work/
+logs/
+.local/
+.direnv/
+result
+*.exe
+*.dll
+!shim/**/*.def
+build/
+shim/compile_flags.txt

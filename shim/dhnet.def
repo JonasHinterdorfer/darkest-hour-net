@@ -1,0 +1,4 @@
+LIBRARY dhnet
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow   PRIVATE
