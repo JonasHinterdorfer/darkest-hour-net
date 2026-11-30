@@ -47,6 +47,8 @@
           # (system glibc, dlopens the system's Wayland/X11/GL libraries).
           export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=/usr/bin/cc
           export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
+          # C code in Rust crates (ring) must use the cross compiler, not the shell's $CC
+          export CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc AR_x86_64_pc_windows_gnu=x86_64-w64-mingw32-ar
           export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS="-L native=${mingw64.windows.pthreads}/lib"
         '';
       };

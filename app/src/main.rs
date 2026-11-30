@@ -4,9 +4,11 @@
 mod game;
 mod payload;
 mod sys;
+mod update;
 
 use eframe::egui::{self, Color32, RichText};
 use game::{Install, State};
+use std::sync::mpsc::{channel, Receiver};
 
 fn main() {
     if let Err(e) = run() {
@@ -33,7 +35,7 @@ fn run() -> eframe::Result {
         opts,
         Box::new(|cc| {
             style(&cc.egui_ctx);
-            Ok(Box::new(App::new()))
+            Ok(Box::new(App::new(&cc.egui_ctx)))
         }),
     )
 }
@@ -63,10 +65,31 @@ struct App {
     tailscale: Option<String>,
     msg: Option<(bool, String)>, // (is_error, text)
     last_poll: f64,
+    upd: Upd,
+}
+
+/// App self-update state.
+enum Upd {
+    Checking(Receiver<Result<Option<update::Release>, String>>),
+    UpToDate,
+    Failed(String),
+    Available(update::Release),
+    Installing(Receiver<Result<(), String>>, String),
+}
+
+/// Run `f` on a background thread; repaint when it is done.
+fn background<T: Send + 'static>(ctx: &egui::Context, f: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
+    let (tx, rx) = channel();
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(f());
+        ctx.request_repaint();
+    });
+    rx
 }
 
 impl App {
-    fn new() -> Self {
+    fn new(ctx: &egui::Context) -> Self {
         let mut a = App {
             installs: game::detect(),
             sel: 0,
@@ -75,8 +98,17 @@ impl App {
             tailscale: sys::tailscale_ip(),
             msg: None,
             last_poll: 0.0,
+            upd: Upd::Checking(background(ctx, update::check)),
         };
         a.refresh();
+        // Restarted after an app update: bring the game files to the new version too.
+        if std::env::args().any(|a| a == "--updated") {
+            let outdated = a.state.as_ref().is_some_and(|s| s.netfix_outdated || s.scaling_outdated);
+            a.msg = Some((false, format!("Updated to version {}.", env!("CARGO_PKG_VERSION"))));
+            if outdated && !a.running {
+                a.apply(game::update);
+            }
+        }
         a
     }
 
@@ -111,6 +143,45 @@ impl App {
             Err(e) => self.msg = Some((true, e)),
         }
         self.refresh();
+    }
+
+    /// Poll background jobs; show the "new version" line when there is one.
+    fn update_section(&mut self, ui: &mut egui::Ui) {
+        if let Upd::Checking(rx) = &self.upd {
+            if let Ok(r) = rx.try_recv() {
+                self.upd = match r {
+                    Ok(Some(rel)) => Upd::Available(rel),
+                    Ok(None) => Upd::UpToDate,
+                    Err(e) => Upd::Failed(e),
+                };
+            }
+        }
+        if let Upd::Installing(rx, v) = &self.upd {
+            match rx.try_recv() {
+                Ok(Ok(())) => update::restart(),
+                Ok(Err(e)) => {
+                    self.msg = Some((true, e));
+                    self.upd = Upd::UpToDate;
+                }
+                Err(_) => {
+                    ui.label(format!("Downloading version {v}..."));
+                    ui.separator();
+                }
+            }
+            return;
+        }
+        if let Upd::Available(rel) = &self.upd {
+            let rel = rel.clone();
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(Color32::from_rgb(60, 140, 220), format!("Version {} is available.", rel.version));
+                if ui.button("Update app").clicked() {
+                    let r = rel.clone();
+                    self.upd = Upd::Installing(background(ui.ctx(), move || update::install(&r)), rel.version.clone());
+                }
+                ui.hyperlink_to("What's new", &rel.page);
+            });
+            ui.separator();
+        }
     }
 
     fn game_section(&mut self, ui: &mut egui::Ui) {
@@ -167,7 +238,16 @@ impl App {
 
     fn multiplayer_section(&mut self, ui: &mut egui::Ui, s: &State, editable: bool) {
         ui.heading("Multiplayer");
-        ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).small().weak());
+        let status = match &self.upd {
+            Upd::Checking(_) => " (checking for updates...)".to_string(),
+            Upd::UpToDate => " (up to date)".to_string(),
+            Upd::Failed(_) => " (could not check for updates)".to_string(),
+            _ => String::new(),
+        };
+        let label = ui.label(RichText::new(format!("Version {}{status}", env!("CARGO_PKG_VERSION"))).small().weak());
+        if let Upd::Failed(e) = &self.upd {
+            label.on_hover_text(e);
+        }
         let mut on = s.netfix;
         if ui.add_enabled(editable, egui::Checkbox::new(&mut on, "Multiplayer fix")).changed() {
             self.apply(|i| game::set_netfix(i, on));
@@ -279,6 +359,7 @@ impl eframe::App for App {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
+                self.update_section(ui);
                 self.game_section(ui);
                 if let Some(s) = self.state.clone() {
                     let editable = s.supported && !self.running;

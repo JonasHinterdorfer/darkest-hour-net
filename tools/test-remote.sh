@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cross-machine test: host here (display :90), client on a remote machine over ssh (its own Xvfb :90).
-#   tools/test-remote.sh [REMOTE_SSH_HOST] [RUN_SECONDS]
+#   tools/test-remote.sh REMOTE_SSH_HOST [RUN_SECONDS]
 # The remote needs the project at the same path (~/Projects/Cpp/darkest-hour-net), the game in work/game
 # and Nix; it runs in the flake's .#remote devshell (wine from Nix, fresh prefix work/prefix-remote).
 # Env: HOST_IP (default: this machine's Tailscale IPv4), DHNET_MODE for both sides (default net).

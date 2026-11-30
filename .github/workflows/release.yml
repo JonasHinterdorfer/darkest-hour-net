@@ -1,0 +1,70 @@
+# Build everything on every push; on a version tag (v1.2.3) also publish a GitHub release.
+# Release = dhnet-<v>.zip (app + DLLs + scripts) and the two app files on their own,
+# which the app's self-update downloads.
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # 22.04: the Linux app then runs on older distributions too (glibc 2.35)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 make
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+
+      - name: Check versions match the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          tag=${GITHUB_REF_NAME#v}
+          app=$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -1)
+          dll=$(sed -n 's/#define DHNET_VERSION "\(.*\)"/\1/p' shim/dhnet.h)
+          echo "tag $tag, app $app, dll $dll"
+          [ "$tag" = "$app" ] && [ "$tag" = "$dll" ]
+
+      - name: Build
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
+          CC_x86_64_pc_windows_gnu: x86_64-w64-mingw32-gcc
+          AR_x86_64_pc_windows_gnu: x86_64-w64-mingw32-ar
+        run: tools/make-dist.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dhnet-build
+          path: |
+            dist/*.zip
+            build/app/dhmanager
+            build/app/dhmanager.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          # install instructions + this version's section of CHANGELOG.md
+          { sed "s/{{VERSION}}/$v/g" .github/release-notes.md
+            echo; echo "## Changes"
+            awk -v v="$v" '/^## /{p = ($2 == v)} p && !/^## /' CHANGELOG.md
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" --title "Darkest Hour Net $v" --notes-file notes.md \
+            "dist/dhnet-$v.zip" build/app/dhmanager build/app/dhmanager.exe

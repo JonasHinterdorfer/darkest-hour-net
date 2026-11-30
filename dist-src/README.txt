@@ -2,7 +2,7 @@ dhnet - working multiplayer for Darkest Hour (GOG 1.05.2)
 
 What it does
   Replaces the game's broken DirectPlay networking with a simple TCP connection.
-  Only the HOST needs one open port (2300, TCP+UDP). Players only connect out,
+  Only the HOST needs one open port (2300, TCP). Players only connect out,
   so it works over Tailscale/ZeroTier/VPNs and through home routers.
   No game files are changed; nothing is installed into Windows or Wine.
 

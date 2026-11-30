@@ -9,6 +9,10 @@ license = "MIT"
 sha2 = "0.10"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
 dirs = "6"
+# self-update from GitHub releases
+ureq = { version = "3", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+self-replace = "1"
 
 # Linux: OpenGL. Windows: wgpu (Direct3D 12, falls back to the WARP software renderer,
 # so it also runs without GPU drivers, in VMs and over Remote Desktop).

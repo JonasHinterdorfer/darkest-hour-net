@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.2.0
+- First public release.
+- Multiplayer fix (dhnet): replaces the game's DirectPlay with a simple TCP connection.
+  Only the host needs one port (2300). Works over Tailscale, VPNs and home routers.
+  Tested Linux and Windows in both directions.
+- Joining by IP also asks the host over TCP, so it works when UDP answers get lost
+  (several network adapters, VPNs, strict firewalls), and behind port forwarding.
+- Display scaling with cnc-ddraw: the game renders at 1366x768 or 1600x900 and is
+  scaled sharply to the full screen, so menus and text are larger.
+- Darkest Hour Manager app for Windows and Linux: finds the game, switches for the fix
+  and the display size, Play button, Tailscale IP, updates itself from GitHub.
