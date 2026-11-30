@@ -168,3 +168,34 @@ IDirectPlayLobby3A itself; the system dplayx is never loaded.
   up), so it works with any launcher (Lutris starts `Darkest Hour Launcher.exe`).
   Windows loads ddraw.dll from the game folder without help (not a KnownDLL).
 - install/`off`/uninstall restore settings.cfg byte-identically (tested).
+
+## Windows (verified 2026-11-30, Windows 11 Enterprise eval VM)
+- Game (GOG 1.05.2) runs with dhnet.dll + manifest and cnc-ddraw from the game
+  folder; no registration, nothing installed into Windows.
+- Windows client joins Linux host over Internet/IP: joined, 1936 UK vs France, ~68k
+  messages (logs/wintest/win-client-linux-host.png).
+- Windows host, Linux client (typed `127.0.0.1:2310`, the VM's published port):
+  joined, played into January 1936, ~33k messages (logs/wintest/win-host-linux-client.png).
+- The game refuses to start without a sound card ("HOI has encountered a problem with
+  your sound card"); the VM gets a virtual Intel HDA device (vm/compose.yml ARGUMENTS).
+- No Windows Firewall prompt appeared when hosting (the VM has an allow rule for 2300;
+  a real PC may still show the prompt once - "Allow" is needed for hosting).
+
+## Discovery fixes found by the Windows test (dhnet 0.2.0)
+- UDP enum replies can be lost when the host has several networks: the request reached
+  the host's Tailscale IP from Docker's network, the reply left with the Docker-side
+  source address, and the VM's NAT/firewall dropped it. TCP was fine. Fix: when an IP
+  is typed, the client also asks over TCP (`F_ENUMQ`/`F_ENUMR` on the game port);
+  hosts with older dhnet just ignore it and UDP still works for LAN broadcast.
+- The client used the port the host announces; behind port forwarding (Docker publish,
+  router mapping) that is wrong. Now: the source port of the UDP reply, or the typed port.
+- Hosting silently fails when the port is taken (here: Docker held 2300). The game just
+  stays on the menu; only dhnet.log says "cannot listen on port". To surface in the app.
+
+## Darkest Hour Manager app (app/, Rust + egui)
+- Linux: OpenGL (glow), linked with the system cc -> plain Arch binary.
+- Windows: wgpu with DX12; the VM (no GPU driver) only has OpenGL 1.1, and egui's glow
+  needs 2.0+ ("egui_glow requires opengl 2.0+"), so glow is not an option there.
+  DX12 falls back to WARP (software).
+- Embeds dhnet.dll, manifest, dhnet.ini, ddraw.dll, ddraw.ini; detects different
+  installed versions and offers Update.

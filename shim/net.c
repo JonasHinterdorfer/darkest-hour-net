@@ -4,9 +4,9 @@
  * every other method logs "UNIMPLEMENTED" and returns DPERR_UNSUPPORTED.
  *
  * Model: client/server star. The host listens on TCP+UDP port DHNET_PORT
- * (default 2300). Clients find it by UDP query (to the IP typed in the
- * game's Internet screen, else broadcast + DHNET_HOSTS), then make ONE
- * outbound TCP connection. The host relays every message, so nobody ever
+ * (default 2300). Clients find it by a query: to the IP typed in the game's
+ * Internet screen over TCP (F_ENUMQ, works through NAT/VPN/firewalls) and UDP,
+ * else by UDP broadcast + DHNET_HOSTS. Then they make ONE outbound TCP connection. The host relays every message, so nobody ever
  * needs inbound connectivity except the host on one port.
  *
  * TCP frame: u32 length (of type+body), u8 type, body. All little-endian.
@@ -29,7 +29,8 @@
 #define NAMELEN    64
 #define ENUM_MAGIC 0x314e4844 /* "DHN1" */
 
-enum { F_JOIN = 1, F_WELCOME, F_REFUSE, F_PLAYER_ADD, F_PLAYER_DEL, F_DATA, F_SESSDESC };
+enum { F_JOIN = 1, F_WELCOME, F_REFUSE, F_PLAYER_ADD, F_PLAYER_DEL, F_DATA, F_SESSDESC,
+       F_ENUMQ, F_ENUMR }; /* ENUMQ: app GUID; ENUMR: u16 port + SessWire (one-shot TCP query) */
 enum { U_ENUM_REQ = 1, U_ENUM_REPLY };
 enum { ROLE_NONE, ROLE_HOST, ROLE_CLIENT };
 
@@ -81,6 +82,7 @@ typedef struct DP {
     Conn conns[MAXCONNS]; int nconns;  /* host: clients; client: conns[0] = host */
     Found found[MAXFOUND]; int nfound; DWORD last_query;
     HANDLE thread, welcome_evt; volatile LONG stop; HRESULT join_result;
+    volatile LONG probing;  /* a TCP enum query is in flight */
     LONG sent, recvd;
 } DP;
 
@@ -378,6 +380,10 @@ static int handle_frame(DP *dp, Conn *c, BYTE type, const BYTE *b, DWORD n)
             const DataHdr *h = (const void *)b;
             host_route(dp, h->from, h->to, h->flags, b + sizeof *h, n - sizeof *h, c);
             return 1; }
+        case F_ENUMQ:
+            if (n >= sizeof(GUID) && IsEqualGUID((const GUID *)b, &dp->sess.app))
+                conn_send(dp, c, F_ENUMR, &dp->port, sizeof dp->port, &dp->sess, sizeof dp->sess);
+            return 1;
         }
     } else if (dp->role == ROLE_CLIENT) {
         switch (type) {
@@ -451,6 +457,20 @@ static int conn_read(DP *dp, Conn *c)
     return 1;
 }
 
+/* Remember (or refresh) a session we heard about. Caller holds dp->cs. */
+static void add_found(DP *dp, const SessWire *sess, struct sockaddr_in addr, const char *how)
+{
+    int i;
+    for (i = 0; i < dp->nfound; i++) if (IsEqualGUID(&dp->found[i].sess.inst, &sess->inst)) break;
+    if (i == dp->nfound) {
+        if (dp->nfound == MAXFOUND) return;
+        dp->nfound++;
+        logf_("net: found session \"%.63s\" at %s:%u (%s)", sess->name, inet_ntoa(addr.sin_addr), ntohs(addr.sin_port), how);
+    }
+    dp->found[i].sess = *sess; dp->found[i].sess.name[NAMELEN - 1] = 0;
+    dp->found[i].addr = addr; dp->found[i].seen = GetTickCount();
+}
+
 static void handle_udp(DP *dp)
 {
     EnumPkt pkt; struct sockaddr_in from; int fl = sizeof from;
@@ -460,16 +480,9 @@ static void handle_udp(DP *dp)
         EnumPkt rep = { ENUM_MAGIC, U_ENUM_REPLY, dp->sess.app, dp->port, dp->sess };
         sendto(dp->udp, (char *)&rep, sizeof rep, 0, (struct sockaddr *)&from, sizeof from);
     } else if (pkt.type == U_ENUM_REPLY && r == sizeof pkt && dp->role != ROLE_HOST) {
-        int i;
-        from.sin_port = htons(pkt.port);
-        for (i = 0; i < dp->nfound; i++) if (IsEqualGUID(&dp->found[i].sess.inst, &pkt.sess.inst)) break;
-        if (i == dp->nfound) {
-            if (dp->nfound == MAXFOUND) return;
-            dp->nfound++;
-            logf_("net: found session \"%.63s\" at %s:%u", pkt.sess.name, inet_ntoa(from.sin_addr), pkt.port);
-        }
-        dp->found[i].sess = pkt.sess; dp->found[i].sess.name[NAMELEN - 1] = 0;
-        dp->found[i].addr = from; dp->found[i].seen = GetTickCount();
+        /* Connect where the reply came from, not to pkt.port: the host listens on the same
+         * port for UDP and TCP, and behind port forwarding only the outside port works. */
+        add_found(dp, &pkt.sess, from, "udp");
     }
 }
 
@@ -521,14 +534,71 @@ static DWORD WINAPI net_thread(void *arg)
     return 0;
 }
 
+/* Wait until s is readable/writable, up to ms. */
+static int wait_sock(SOCKET s, int write, int ms)
+{
+    fd_set f, ex; struct timeval tv = { ms / 1000, (ms % 1000) * 1000 };
+    FD_ZERO(&f); FD_SET(s, &f); FD_ZERO(&ex); FD_SET(s, &ex);
+    return select(0, write ? NULL : &f, write ? &f : NULL, &ex, &tv) == 1 && FD_ISSET(s, &f);
+}
+
+/* One-shot TCP query to a typed address: connect, send F_ENUMQ, read F_ENUMR.
+ * Runs in its own short-lived thread (holds a reference on dp). */
+typedef struct Probe { DP *dp; struct sockaddr_in to; GUID app; } Probe;
+
+static DWORD WINAPI probe_thread(void *arg)
+{
+    Probe *p = arg; DP *dp = p->dp;
+    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    BYTE q[5 + sizeof(GUID)], buf[5 + sizeof(WORD) + sizeof(SessWire)];
+    DWORD qlen = 1 + sizeof(GUID), got = 0;
+    memcpy(q, &qlen, 4); q[4] = F_ENUMQ; memcpy(q + 5, &p->app, sizeof(GUID));
+    set_nonblocking(s);
+    if (connect(s, (struct sockaddr *)&p->to, sizeof p->to) == 0 || WSAGetLastError() == WSAEWOULDBLOCK) {
+        if (wait_sock(s, 1, 3000) && send_all(s, q, sizeof q)) {
+            while (got < sizeof buf && wait_sock(s, 0, 3000)) {
+                int r = recv(s, (char *)buf + got, sizeof buf - got, 0);
+                if (r <= 0) break;
+                got += r;
+            }
+        }
+    }
+    closesocket(s);
+    DWORD flen; memcpy(&flen, buf, 4);
+    if (got == sizeof buf && buf[4] == F_ENUMR && flen == sizeof buf - 4) {
+        SessWire sess; /* the announced port is ignored: the typed address is what worked */
+        memcpy(&sess, buf + 5 + sizeof(WORD), sizeof sess);
+        EnterCriticalSection(&dp->cs);
+        add_found(dp, &sess, p->to, "tcp");
+        LeaveCriticalSection(&dp->cs);
+    }
+    HeapFree(GetProcessHeap(), 0, p);
+    InterlockedExchange(&dp->probing, 0);
+    ((ULONG (WINAPI *)(DP *))dp->vtbl[2])(dp); /* Release */
+    return 0;
+}
+
+static void start_probe(DP *dp, const struct sockaddr_in *to)
+{
+    if (InterlockedCompareExchange(&dp->probing, 1, 0) != 0) return;
+    Probe *p = HeapAlloc(GetProcessHeap(), 0, sizeof *p);
+    HANDLE t;
+    p->dp = dp; p->to = *to; p->app = dp->sess.app;
+    InterlockedIncrement(&dp->ref);
+    if ((t = CreateThread(NULL, 0, probe_thread, p, 0, NULL))) CloseHandle(t);
+    else { InterlockedDecrement(&dp->ref); InterlockedExchange(&dp->probing, 0); HeapFree(GetProcessHeap(), 0, p); }
+}
+
 static void send_enum_queries(DP *dp)
 {
     EnumPkt q = { ENUM_MAGIC, U_ENUM_REQ, dp->sess.app, 0, {0} };
     struct sockaddr_in to;
     char hosts[512], *tok;
     if (dp->inet[0]) {
-        if (resolve(dp->inet, &to, dp->port)) sendto(dp->udp, (char *)&q, sizeof q, 0, (struct sockaddr *)&to, sizeof to);
-        else logf_("net: cannot resolve \"%s\"", dp->inet);
+        if (resolve(dp->inet, &to, dp->port)) {
+            sendto(dp->udp, (char *)&q, sizeof q, 0, (struct sockaddr *)&to, sizeof to);
+            start_probe(dp, &to);
+        } else logf_("net: cannot resolve \"%s\"", dp->inet);
         return;
     }
     memset(&to, 0, sizeof to);

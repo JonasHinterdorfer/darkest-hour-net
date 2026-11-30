@@ -6,7 +6,14 @@ What it does
   so it works over Tailscale/ZeroTier/VPNs and through home routers.
   No game files are changed; nothing is installed into Windows or Wine.
 
-Install
+Easiest: the app
+  Windows: run dhmanager.exe.   Linux: run ./dhmanager.
+  It finds the game (GOG, Lutris, Wine), and has switches for the multiplayer
+  fix and the display size, a Play button, your Tailscale IP to send to friends,
+  and an Update button when a newer version is installed by someone.
+  Nothing to install; you can keep the file anywhere.
+
+Install with scripts instead
   Windows:  double-click install.bat (asks for the game folder and display size), or
             install.bat "C:\GOG Games\Darkest Hour"
   Linux (Lutris/Wine/Proton):

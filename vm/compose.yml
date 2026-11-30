@@ -19,6 +19,8 @@ services:
       KEYBOARD: "en-US"
       DISPLAY: "vnc"
       LOG: "Y"
+      # Darkest Hour refuses to start without a sound card: virtual Intel HD Audio, output discarded.
+      ARGUMENTS: "-audiodev none,id=snd0 -device ich9-intel-hda -device hda-output,audiodev=snd0"
     devices:
       - /dev/kvm
       - /dev/net/tun
@@ -28,8 +30,8 @@ services:
       - 127.0.0.1:8006:8006
       - 127.0.0.1:5900:5900
       - 127.0.0.1:3389:3389/tcp
-      - 2300:2300/tcp     # dhnet host port when Windows hosts
-      - 2300:2300/udp
+      - 2310:2300/tcp     # Windows-hosted game, reachable at <this machine>:2310 (2300 stays free for a Linux host)
+      - 2310:2300/udp
     volumes:
       - ../work/vm/storage:/storage
       - ../work/vm-share:/shared

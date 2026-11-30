@@ -188,7 +188,10 @@ pub struct State {
     pub supported: bool,
     pub hash: String,
     pub netfix: bool,
+    /// Installed files differ from the ones in this app (older or newer version).
+    pub netfix_outdated: bool,
     pub scaling: bool,
+    pub scaling_outdated: bool,
     /// Resolution the game renders at (from settings.cfg), None = unreadable.
     pub res: Option<(u32, u32)>,
     pub game_fullscreen: bool,
@@ -248,6 +251,9 @@ pub fn read_state(i: &Install) -> State {
         port: "2300".into(),
         ..Default::default()
     };
+    let differs = |name: &str, want: &[u8]| fs::read(i.file(name)).is_ok_and(|have| have != want);
+    s.netfix_outdated = s.netfix && (differs("dhnet.dll", payload::DHNET_DLL) || differs(MANIFEST, payload::MANIFEST));
+    s.scaling_outdated = s.scaling && differs("ddraw.dll", payload::DDRAW_DLL);
     let cur = fs::read_to_string(i.file("settings.cfg")).ok().and_then(|t| cfg_display(&t));
     if let Some((res, fs_)) = cur {
         s.res = Some(res);
@@ -419,6 +425,19 @@ pub fn set_window(i: &Install, window: bool) -> R {
     }
     io("Write ddraw.ini", fs::write(&path, lines.join("\n") + "\n"))?;
     Ok(if window { "The game will start in a window." } else { "The game will start fullscreen." }.into())
+}
+
+/// Replace installed DLLs with the versions in this app; settings files are kept.
+pub fn update(i: &Install) -> R {
+    check_not_running(i)?;
+    let s = read_state(i);
+    if s.netfix_outdated {
+        set_netfix(i, true)?;
+    }
+    if s.scaling_outdated {
+        io("Write ddraw.dll", fs::write(i.file("ddraw.dll"), payload::DDRAW_DLL))?;
+    }
+    Ok("Updated to the version included in this app.".into())
 }
 
 /// Remove everything this app (or the install scripts) added.

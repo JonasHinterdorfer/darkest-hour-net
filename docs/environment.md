@@ -55,7 +55,14 @@ itself, never `pfx` (copying `pfx` produces a symlink back into the parent).
 - `vm/oem/install.bat` runs once after setup: enables LegacyComponents/DirectPlay
   (baseline only), opens the firewall for port 2300.
 - Ports: VNC 127.0.0.1:5900 (driven with `tools/vm.sh`, vncdotool from the flake),
-  web viewer 127.0.0.1:8006, RDP 127.0.0.1:3389, game port 2300 tcp+udp published.
+  web viewer 127.0.0.1:8006, RDP 127.0.0.1:3389. The VM's game port 2300 is published
+  as host port 2310 (publishing 2300 would block a Linux host on this machine).
+- Virtual sound card (the game needs one). Share: `\\host.lan\Data` (Z: is not
+  always connected after a reboot). SMB client caching is off (OEM script) so files
+  written on the host show up at once.
+- Driving it: `tools/vm.sh type` (QEMU's VNC loses Shift for symbols; vmtype.py holds
+  Shift explicitly), `tools/vm.sh exec 'PowerShell'` runs a script from the share in the
+  focused console window and prints its output.
 - The Docker image itself lives in Docker's own storage (/var/lib/docker), the only
   thing outside the project.
 - Windows login: tester / tester (local test VM only).

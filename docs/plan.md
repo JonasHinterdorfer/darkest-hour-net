@@ -9,7 +9,8 @@
 - [x] Stage 1: own DirectPlay transport (net mode), one machine verified
 - [x] Stage 1: cross-machine test over Tailscale (second laptop, `tools/test-remote.sh`)
 - [x] Stage 1: Proton/umu run (mixed Proton host + Wine client)
-- [ ] Windows run (VM), install.bat untested
+- [x] Windows run (VM): both directions Windows <-> Linux (findings: Windows)
+- [ ] install.bat / install.ps1 still not run on Windows (the app replaced them in the test)
 - [x] Release zip: `tools/make-dist.sh` -> dist/dhnet-<v>.zip (dll, manifest, dhnet.ini, install.sh/.bat, README)
 - [ ] Launcher: probably unnecessary for play (Lutris starts the exe and picks up the overlay; settings live in dhnet.ini). Revisit for save backup / headless host.
 
@@ -99,3 +100,12 @@ dhnet logs).
   PLAYER_ADD, PLAYER_DEL, DATA {from, to, flags, payload}, SESSDESC.
 - Host relays everything; DPIDs are random per player (never 0/1).
 - Env: DHNET_MODE (net|proxy|fail), DHNET_PORT, DHNET_HOSTS, DHNET_TRACE (1 = log data, 2 = every call), DHNET_LOG.
+
+## App (Darkest Hour Manager) - started 2026-11-30
+- [x] v0.2.0: detect game (Lutris, Wine prefixes, GOG registry/folders, Browse), version
+      check, multiplayer fix on/off, display 1366x768 / 1600x900 / original,
+      fullscreen/window, Play (Lutris or exe), Tailscale IP + copy, open folder/log,
+      update outdated files, remove all. Tested on Linux (Xvfb) and Windows (VM).
+- [ ] Warn when the host port is busy (read dhnet.log or test-bind the port)
+- [ ] Linux desktop entry / icon; Windows icon + version resource
+- [ ] Later pages: saves/rejoin (stage 2), host/server (stage 3), dhnet.ini settings

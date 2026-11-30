@@ -1,17 +1,23 @@
 [package]
 name = "dhmanager"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Darkest Hour Manager: multiplayer fix, display scaling, launching"
 license = "MIT"
 
 [dependencies]
-eframe = { version = "0.33", default-features = false, features = ["glow", "wayland", "x11", "default_fonts"] }
 sha2 = "0.10"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
 dirs = "6"
 
+# Linux: OpenGL. Windows: wgpu (Direct3D 12, falls back to the WARP software renderer,
+# so it also runs without GPU drivers, in VMs and over Remote Desktop).
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "0.33", default-features = false, features = ["glow", "wayland", "x11", "default_fonts"] }
+
 [target.'cfg(windows)'.dependencies]
+eframe = { version = "0.33", default-features = false, features = ["wgpu", "default_fonts"] }
+wgpu = { version = "27", default-features = false, features = ["dx12", "wgsl"] }   # same major as eframe's
 winreg = "0.55"
 
 [profile.release]

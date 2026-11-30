@@ -24,7 +24,7 @@ case ${1:-} in
   exec)
     cp "$(dirname "$0")/../vm/share-tools/run.ps1" "$SHARE/run.ps1"
     printf '%s\n' "$2" > "$SHARE/cmd.ps1"; rm -f "$SHARE/out.txt"
-    vtype "powershell -nop -ep bypass -f Z:\\run.ps1"; $V pause 0.3 key enter
+    vtype "powershell -nop -ep bypass -f \\\\host.lan\\Data\\run.ps1"; $V pause 0.3 key enter
     for _ in $(seq $(( ${3:-120} * 2 ))); do grep -q '^#done' "$SHARE/out.txt" 2>/dev/null && break; sleep 0.5; done
     sed '/^#done/d' "$SHARE/out.txt" 2>/dev/null || { echo "(no output yet)"; exit 1; } ;;
   status) docker inspect -f '{{.State.Status}}' dh-windows; docker logs dh-windows 2>&1 | tail -1 ;;

@@ -8,7 +8,18 @@ mod sys;
 use eframe::egui::{self, Color32, RichText};
 use game::{Install, State};
 
-fn main() -> eframe::Result {
+fn main() {
+    if let Err(e) = run() {
+        // A GUI app has no console: show the reason instead of silently exiting.
+        rfd::MessageDialog::new()
+            .set_title("Darkest Hour Manager")
+            .set_description(format!("The window could not be opened:\n{e}"))
+            .set_level(rfd::MessageLevel::Error)
+            .show();
+    }
+}
+
+fn run() -> eframe::Result {
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Darkest Hour Manager")
@@ -143,10 +154,20 @@ impl App {
         if self.running {
             ui.colored_label(Color32::from_rgb(200, 120, 40), "The game is running. Close it to change settings.");
         }
+        if self.state.as_ref().is_some_and(|s| s.supported && (s.netfix_outdated || s.scaling_outdated)) {
+            ui.colored_label(
+                Color32::from_rgb(200, 120, 40),
+                "The installed files are a different version than this app's. All players should use the same version.",
+            );
+            if ui.add_enabled(!self.running, egui::Button::new("Update now")).clicked() {
+                self.apply(game::update);
+            }
+        }
     }
 
     fn multiplayer_section(&mut self, ui: &mut egui::Ui, s: &State, editable: bool) {
         ui.heading("Multiplayer");
+        ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).small().weak());
         let mut on = s.netfix;
         if ui.add_enabled(editable, egui::Checkbox::new(&mut on, "Multiplayer fix")).changed() {
             self.apply(|i| game::set_netfix(i, on));
