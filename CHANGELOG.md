@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+- App update on Linux: the app now starts again by itself after updating (0.2.0 closed
+  instead; starting it by hand showed it was already updated).
+- If the app cannot restart after an update, it says so instead of closing.
+- No change to multiplayer; 0.2.0 and 0.2.1 players can play together.
+
 ## 0.2.0
 - First public release.
 - Multiplayer fix (dhnet): replaces the game's DirectPlay with a simple TCP connection.

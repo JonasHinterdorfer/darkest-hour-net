@@ -74,7 +74,7 @@ enum Upd {
     UpToDate,
     Failed(String),
     Available(update::Release),
-    Installing(Receiver<Result<(), String>>, String),
+    Installing(Receiver<Result<std::path::PathBuf, String>>, String),
 }
 
 /// Run `f` on a background thread; repaint when it is done.
@@ -158,7 +158,11 @@ impl App {
         }
         if let Upd::Installing(rx, v) = &self.upd {
             match rx.try_recv() {
-                Ok(Ok(())) => update::restart(),
+                Ok(Ok(exe)) => {
+                    let e = update::restart(&exe);
+                    self.msg = Some((true, format!("Updated to version {v}. Close the app and start it again ({e}).")));
+                    self.upd = Upd::UpToDate;
+                }
                 Ok(Err(e)) => {
                     self.msg = Some((true, e));
                     self.upd = Upd::UpToDate;

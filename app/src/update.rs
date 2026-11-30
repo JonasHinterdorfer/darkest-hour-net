@@ -2,6 +2,7 @@
 //! file for this system, replace the running program and restart it.
 //! The new app carries the new DLLs; after the restart it updates the game files.
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const REPO: &str = "MatyasZsombor/darkest-hour-net";
@@ -73,8 +74,11 @@ pub fn check() -> Result<Option<Release>, String> {
     }))
 }
 
-/// Download the new app and put it in place of the running one.
-pub fn install(rel: &Release) -> Result<(), String> {
+/// Download the new app and put it in place of the running one; returns the app's path.
+pub fn install(rel: &Release) -> Result<PathBuf, String> {
+    // Take the path now: on Linux, once replaced, the running program's path reads
+    // ".../dhmanager (deleted)".
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let bytes = agent()
         .get(&rel.url)
         .call()
@@ -89,7 +93,6 @@ pub fn install(rel: &Release) -> Result<(), String> {
     if bytes.len() < 1_000_000 || !bytes.starts_with(magic) {
         return Err("The downloaded file is not a valid app for this system.".into());
     }
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let tmp = exe.with_extension("download");
     fs::write(&tmp, &bytes).map_err(|e| format!("Could not save the update next to the app: {e}"))?;
     #[cfg(unix)]
@@ -99,13 +102,14 @@ pub fn install(rel: &Release) -> Result<(), String> {
     }
     let r = self_replace::self_replace(&tmp).map_err(|e| format!("Could not replace the app: {e}"));
     let _ = fs::remove_file(&tmp);
-    r
+    r.map(|()| exe)
 }
 
-/// Start the (new) app and quit this one. `--updated` tells it to update the game files.
-pub fn restart() -> ! {
-    if let Ok(exe) = std::env::current_exe() {
-        let _ = std::process::Command::new(exe).arg("--updated").spawn();
+/// Start the new app and quit this one. `--updated` tells it to update the game files.
+/// Returns only if the new app could not be started.
+pub fn restart(exe: &Path) -> String {
+    match std::process::Command::new(exe).arg("--updated").spawn() {
+        Ok(_) => std::process::exit(0),
+        Err(e) => e.to_string(),
     }
-    std::process::exit(0);
 }
