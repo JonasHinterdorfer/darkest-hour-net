@@ -16,9 +16,10 @@ in [docs/plan.md](docs/plan.md).
 
 ## Next
 
-1. **Rejoin a running game.** Today nobody can join once the game has started, so a player
-   who drops out cannot come back. Plan: the host sends the current save to the joining
-   player automatically, and the game lets them back in.
+1. **Continue after a drop.** Done in 0.2.3: the host loads the last save and everyone joins
+   again; the game sends the save to the players itself, and players who join late now
+   get it too (see the README). Joining a game that is still running is not possible
+   without changing the game program itself.
 2. **Clearer errors.** Done for hosting (0.2.2: port warning, message in game, port setting).
    Still to do: say why a join found nothing.
 3. **Polish the app.** Icon, a Linux desktop entry, a settings page for `dhnet.ini`
@@ -28,7 +29,8 @@ in [docs/plan.md](docs/plan.md).
 
 - **Dedicated host / relay.** A small server that hosts games or relays them, so nobody
   needs an open port or has to share an IP. Possibly a simple list of open games.
-- **Save backups.** Automatic copies of multiplayer saves.
+- **Save backups.** Automatic copies of multiplayer saves (the autosave is overwritten),
+  and a "continue last game" helper in the app.
 - **Desync check.** Notice when players' games drift apart.
 - **More tested setups.** Steam version, mods such as Kaiserreich, more Linux distributions.
 

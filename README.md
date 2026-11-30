@@ -87,9 +87,20 @@ switches between fullscreen and a window. **Original** puts back your previous r
 
 To remove everything, click **Remove all** in the app.
 
-## Not yet
+## If someone drops out
 
-- Rejoining a game that has already started (if someone drops out). This is next, see the [roadmap](ROADMAP.md).
+The game ends the session for everyone when a player loses the connection (it says
+"Connection Lost"). You continue from a save:
+
+1. **Save often** (the host: F10 > Save), or turn on autosave in the game's options.
+   Only the host's save matters.
+2. Everyone goes back to the main menu (or restarts the game).
+3. The host: Multiplayer > Internet > Host, and picks the save in the list on the left
+   (saves are below the scenarios).
+4. The others join. **The game sends them the save by itself**, which takes a few seconds.
+5. Everyone picks their country again, the host presses Start.
+
+Joining a game that is still running is not possible: the game itself does not allow it.
 
 ## Without the app
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+- Continuing a saved multiplayer game: players who join the lobby after the host picked
+  the save now get it too (before, the host had to pick it again). The game sends the
+  save file to the players by itself.
+- README: what to do when someone drops out.
+
 ## 0.2.2
 - Host port can be set in the app (Host port field). The Copy button and the hints then
   include the port for joining players (`IP:port`).

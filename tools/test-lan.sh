@@ -46,5 +46,5 @@ for d in 90 91; do tools/click.sh $d 834 660 2; tools/click.sh $d 438 490 2; don
 sleep "$RUN"; shot 90 05-host-ingame; shot 91 05-client-ingame
 for r in host client; do python3 -I tools/msgstats.py "$OUT/$r/dhnet.log" > "$OUT/$r/msgstats.txt"; done
 magick "$OUT/05-host-ingame.png" "$OUT/05-client-ingame.png" -resize 50% +append "$OUT/05-both.png"
-cleanup
+[[ -n ${KEEP:-} ]] || cleanup   # KEEP=1: leave both games running for manual steps
 echo "$OUT"

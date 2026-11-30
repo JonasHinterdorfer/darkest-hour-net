@@ -64,7 +64,12 @@ ranges, broadcast discovery and embeds the sender's local IP in its packets,
 which is exactly what breaks over NAT and Tailscale. Our own implementation
 avoids all of it.
 
-## Stage 2: join sync (after stage 1)
+## Stage 2: join sync (after stage 1) - result 2026-11-30
+The game already transfers saves to players in the lobby (findings: "Saved games and
+rejoin"); continuing after a drop = host loads the save, everyone joins. dhnet 0.2.3 fixes
+late joiners (replays the host's pick). Join-in-progress would need game code changes: not planned.
+
+Original plan:
 Find how the game transfers the save/state at game start, from the Send/Receive
 payloads in the trace (hypothesis: the host sends a save checksum and each
 client loads its local file, i.e. lockstep with no state transfer). If so:

@@ -83,6 +83,7 @@ typedef struct DP {
     Found found[MAXFOUND]; int nfound; DWORD last_query;
     HANDLE thread, welcome_evt; volatile LONG stop; HRESULT join_result;
     volatile LONG probing;  /* a TCP enum query is in flight */
+    BYTE selmsg[256]; DWORD selsize;  /* host: the game's last "scenario chosen" lobby message */
     LONG sent, recvd;
 } DP;
 
@@ -337,6 +338,30 @@ static void host_drop_conn(DP *dp, int idx)
     dp->nconns--;
 }
 
+/* ---------- lobby catch-up ----------
+ * In the lobby the host's game announces the chosen scenario or save once (message type
+ * 0x0002, 156 bytes, path at offset 20, e.g. "scenarios\\save games\\autosave"). For a save
+ * it then sends the file to the players present. A player who joins later never hears of
+ * it, so the host had to pick again. The host shim keeps the last announcement and gives it
+ * to each player who joins afterwards. */
+static void host_note_selection(DP *dp, const BYTE *m, DWORD size)
+{
+    if (size < 30 || size > sizeof dp->selmsg || *(const WORD *)(m + 2) != 0x0002) return;
+    if (strncmp((const char *)m + 20, "scenarios\\", 10)) return;
+    EnterCriticalSection(&dp->cs);
+    memcpy(dp->selmsg, m, size); dp->selsize = size;
+    LeaveCriticalSection(&dp->cs);
+    logf_("lobby: host chose \"%.100s\"", (const char *)m + 20);
+}
+
+static void host_catch_up(DP *dp, Conn *c)
+{
+    if (!dp->selsize || !dp->local_id || (dp->sess.flags & (DPSESSION_JOINDISABLED | DPSESSION_NEWPLAYERSDISABLED))) return;
+    DataHdr h = { dp->local_id, DPID_ALLPLAYERS, DPSEND_GUARANTEED };
+    conn_send(dp, c, F_DATA, &h, sizeof h, dp->selmsg, dp->selsize);
+    logf_("lobby: told the new player about \"%.100s\"", (const char *)dp->selmsg + 20);
+}
+
 /* Handle one complete frame. Returns 0 if the connection should be dropped. */
 static int handle_frame(DP *dp, Conn *c, BYTE type, const BYTE *b, DWORD n)
 {
@@ -366,6 +391,7 @@ static int handle_frame(DP *dp, Conn *c, BYTE type, const BYTE *b, DWORD n)
             logf_("net: player %08lx \"%s\" added", pl->id, pl->name);
             if (dp->local_id) sys_create_player(dp, pl);
             for (int i = 0; i < dp->nconns; i++) if (&dp->conns[i] != c) conn_send(dp, &dp->conns[i], F_PLAYER_ADD, w, sizeof *w, NULL, 0);
+            host_catch_up(dp, c);
             return 1; }
         case F_PLAYER_DEL: {
             if (n < sizeof(DPID)) return 0;
@@ -654,6 +680,7 @@ static void net_stop_session(DP *dp)
         closesocket(dp->udp); dp->udp = make_udp(0);
     }
     dp->role = ROLE_NONE; dp->nplayers = 0; dp->local_id = 0; dp->local_event = NULL;
+    dp->selsize = 0;
     queue_clear(dp);
     LeaveCriticalSection(&dp->cs);
 }
@@ -907,6 +934,7 @@ static HRESULT WINAPI dp_Send(DP *dp, DPID from, DPID to, DWORD flags, void *dat
     if (!data && size) return DPERR_INVALIDPARAMS;
     if (from != dp->local_id) return DPERR_INVALIDPLAYER;
     InterlockedIncrement(&dp->sent);
+    if (dp->role == ROLE_HOST) host_note_selection(dp, data, size);
     EnterCriticalSection(&dp->cs);
     if (dp->role == ROLE_HOST) host_route(dp, from, to, flags, data, size, NULL);
     else if (dp->nconns) {

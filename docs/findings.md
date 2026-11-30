@@ -85,8 +85,8 @@ Game message format (observed in Send/Receive payloads): `u16 length, u16 type`,
 then type-specific data. Types 0x0000-0x0203 seen, all messages <= 212 bytes.
 
 Traffic shape:
-- Lobby/start: about 70 KB in total. **No large message, so no save or state transfer**:
-  each side loads the scenario locally.
+- Lobby/start of a NEW scenario: about 70 KB in total, no large message: each side loads
+  the scenario locally. (A saved game is different: see "Saved games and rejoin".)
 - In game (first ~60 s after start): host -> client about 3.5 MB in ~80 message
   types (e.g. 0x006b x23k, 0x0202 x3.3k at 179 B, 0x0086 x4.2k);
   client -> host only ~40 KB (its own country's actions).
@@ -199,3 +199,25 @@ IDirectPlayLobby3A itself; the system dplayx is never loaded.
   DX12 falls back to WARP (software).
 - Embeds dhnet.dll, manifest, dhnet.ini, ddraw.dll, ddraw.ini; detects different
   installed versions and offers Update.
+
+## Saved games and rejoin (verified 2026-11-30)
+- When any player drops (connection lost, crash), the game shows everyone "Connection Lost
+  ... If the Host saved the game you will be able to reconnect and continue that saved game.
+  This game will however quit now!" (seen on the host when the client was killed; the text
+  is the same generic one for host and clients). The game has no join-in-progress: the
+  host sets JOINDISABLED | NEWPLAYERSDISABLED at start. Continuing = load a save.
+- Saves: `<game>\<MODDIR>\<mod>\scenarios\save games\NAME.eug` (+ `.eug.cfg`), MODDIR and
+  mod from settings.cfg lines 14/15 (default `Mods`, `Darkest Hour Full`). ~11 MB in 1936.
+  Game Management (F10 in game) > Save. Only the host's save matters.
+- Lobby: the host's game announces the pick with message type 0x0002, 156 bytes, the path
+  at offset 20: `scenarios\save games\NAME` (no extension) or `scenarios\...` for a scenario.
+- **The game transfers saves itself**: if a player lacks the save, the host sends it
+  bzip2-compressed (libbz2.dll) as ~2 KB messages (11.1 MB save -> 326 x 2072 bytes,
+  ~670 KB, a few seconds); the client writes NAME.eug. A player who already has an
+  identical file gets nothing. Loading the save and playing on works over dhnet
+  (UK/France, played from 21 Jan to mid-Feb 1936).
+- Catch: the pick is announced once. A player who joins after it sees "No scenario chosen
+  by host" until the host picks again. Since 0.2.3 the host shim keeps the last 0x0002
+  message and sends it to each later joiner; the host's game then re-announces and sends
+  the save on its own (verified: late joiner got the save and played,
+  logs/rejoin/late-join-save-ingame.png).

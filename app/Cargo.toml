@@ -1,6 +1,6 @@
 [package]
 name = "dhmanager"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2021"
 description = "Darkest Hour Manager: multiplayer fix, display scaling, launching"
 license = "MIT"
