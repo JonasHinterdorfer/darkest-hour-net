@@ -89,6 +89,39 @@ pub fn open(path: &Path) -> std::io::Result<()> {
 }
 
 /// Start a program detached from the app (it keeps running when the app closes).
+/// Start a launcher (Lutris, Wine). If it exits within 20 s and the game is not running,
+/// the receiver gets the reason (the launcher's last error lines).
+pub fn spawn_watched(cmd: &mut Command) -> std::io::Result<std::sync::mpsc::Receiver<String>> {
+    use std::io::Read;
+    let mut child = hidden(cmd).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut err = child.stderr.take();
+    std::thread::spawn(move || {
+        let t = std::time::Instant::now();
+        let mut text = String::new();
+        if let Some(e) = err.as_mut() {
+            let _ = e.read_to_string(&mut text); // ends when the launcher exits
+        }
+        let status = child.wait();
+        if t.elapsed().as_secs() < 20 && !game_running() {
+            // Lutris lines start with "2026-12-01 12:14:38,376: "; keep the message only.
+            let lines: Vec<&str> = text
+                .lines()
+                .map(|l| match l.split_once(": ") {
+                    Some((ts, rest)) if ts.len() >= 19 && ts.starts_with(|c: char| c.is_ascii_digit()) => rest,
+                    _ => l,
+                })
+                .filter(|l| !l.trim().is_empty())
+                .collect();
+            let tail = lines[lines.len().saturating_sub(3)..].join("\n");
+            let code = status.map(|s| s.to_string()).unwrap_or_default();
+            let _ = tx.send(if tail.is_empty() { format!("The game did not start ({code}).") } else { format!("The game did not start:\n{tail}") });
+        }
+    });
+    Ok(rx)
+}
+
+#[allow(dead_code)]
 pub fn spawn(cmd: &mut Command) -> std::io::Result<()> {
     hidden(cmd).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(drop)
 }

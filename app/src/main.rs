@@ -77,6 +77,8 @@ struct App {
     port_edit: String,
     port_problem: Option<String>,
     hosts_edit: String,
+    /// Set after Play: reports if the launcher gave up.
+    launch: Option<Receiver<String>>,
 }
 
 /// App self-update state.
@@ -113,6 +115,7 @@ impl App {
             port_edit: String::new(),
             port_problem: None,
             hosts_edit: String::new(),
+            launch: None,
         };
         a.refresh();
         #[cfg(not(windows))]
@@ -435,6 +438,16 @@ impl eframe::App for App {
             }
         }
         ctx.request_repaint_after(std::time::Duration::from_secs(2));
+        if let Some(rx) = &self.launch {
+            match rx.try_recv() {
+                Ok(e) => {
+                    self.msg = Some((true, e));
+                    self.launch = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => self.launch = None,
+                Err(_) => {}
+            }
+        }
 
         egui::TopBottomPanel::bottom("actions").show(ctx, |ui| {
             ui.add_space(6.0);
@@ -447,7 +460,15 @@ impl eframe::App for App {
                 let have = self.current().is_some();
                 let play = egui::Button::new(RichText::new("  Play  ").heading());
                 if ui.add_enabled(have && !self.running, play).clicked() {
-                    self.apply(game::play);
+                    if let Some(i) = self.current().cloned() {
+                        match game::play_watched(&i) {
+                            Ok(rx) => {
+                                self.launch = Some(rx);
+                                self.msg = Some((false, "Starting Darkest Hour...".into()));
+                            }
+                            Err(e) => self.msg = Some((true, e)),
+                        }
+                    }
                 }
                 if ui.add_enabled(have, egui::Button::new("Open game folder")).clicked() {
                     if let Some(i) = self.current() {

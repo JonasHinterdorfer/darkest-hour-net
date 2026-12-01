@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5
+- Play with Lutris: starts the game by its Lutris library id. Before, the app used the
+  name from the game's config file, which can differ from the library's name, and then
+  Lutris did nothing ("No game found in library").
+- When the game does not start, the app shows the reason instead of "Starting...".
+
 ## 0.2.4
 - App icon (window, Windows exe, Linux app menu) and version details on the Windows exe.
 - Linux: "Add to app menu" button; the entry follows the app if you move the file.

@@ -21,7 +21,7 @@ pub const SIZES: [(u32, u32, &str); 2] = [
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(windows, allow(dead_code))]
 pub enum Launch {
-    /// Lutris game, started with `lutris lutris:rungame/<slug>`.
+    /// Lutris game, started with `lutris <uri>` (lutris:rungameid/<id>, or rungame/<slug>).
     Lutris(String),
     /// Wine prefix without Lutris: `wine "Darkest Hour.exe"`.
     Wine,
@@ -87,6 +87,14 @@ pub fn default_launch(dir: &Path) -> Launch {
     }
 }
 
+/// Lutris library id of the game whose config file is games/<stem>.yml.
+#[cfg(not(windows))]
+fn lutris_id(home: &Path, stem: &str) -> Option<i64> {
+    use rusqlite::{Connection, OpenFlags};
+    let db = Connection::open_with_flags(home.join(".local/share/lutris/pga.db"), OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    db.query_row("SELECT id FROM games WHERE configpath = ?1 AND installed = 1", [stem], |r| r.get(0)).ok()
+}
+
 #[cfg(not(windows))]
 fn detect_linux(v: &mut Vec<Install>) {
     let Some(home) = dirs::home_dir() else { return };
@@ -105,7 +113,13 @@ fn detect_linux(v: &mut Vec<Install>) {
             let exe = if exe.is_absolute() { exe } else { prefix.clone().unwrap_or_default().join(exe) };
             let Some(gdir) = exe.parent() else { continue };
             let name = field("", "name").unwrap_or_else(|| slug.clone());
-            add(v, Install::new(gdir.to_path_buf(), Launch::Lutris(slug), format!("Lutris: {name}")));
+            // The yml's slug can differ from the library's; the library id is reliable.
+            let uri = e
+                .path()
+                .file_stem()
+                .and_then(|s| lutris_id(&home, &s.to_string_lossy()))
+                .map_or_else(|| format!("lutris:rungame/{slug}"), |id| format!("lutris:rungameid/{id}"));
+            add(v, Install::new(gdir.to_path_buf(), Launch::Lutris(uri), format!("Lutris: {name}")));
         }
     }
     // Plain Wine prefixes in the usual places.
@@ -519,11 +533,11 @@ pub fn uninstall(i: &Install) -> R {
     Ok("Removed. dhnet.ini and dhnet.log were kept.".into())
 }
 
-pub fn play(i: &Install) -> R {
-    let mut cmd = match &i.launch {
-        Launch::Lutris(slug) => {
+fn launch_command(i: &Install) -> Command {
+    match &i.launch {
+        Launch::Lutris(uri) => {
             let mut c = Command::new("lutris");
-            c.arg(format!("lutris:rungame/{slug}"));
+            c.arg(uri);
             c
         }
         Launch::Wine => {
@@ -539,7 +553,11 @@ pub fn play(i: &Install) -> R {
             c.current_dir(&i.dir);
             c
         }
-    };
-    sys::spawn(&mut cmd).map_err(|e| format!("Could not start the game: {e}"))?;
-    Ok("Starting Darkest Hour...".into())
+    }
+}
+
+/// Like play, but also reports (through the receiver) when the launcher gave up without starting the game.
+pub fn play_watched(i: &Install) -> Result<std::sync::mpsc::Receiver<String>, String> {
+    let mut cmd = launch_command(i);
+    sys::spawn_watched(&mut cmd).map_err(|e| format!("Could not start the game: {e}"))
 }
