@@ -31,6 +31,7 @@ checks your game and tells you if it is a different version.
 1. Run the app you downloaded. There is no installer; keep the file wherever you like.
    - **Windows** may say the app is from an unknown publisher: click *More info*, then *Run anyway*.
    - **Linux**: make it runnable first (right-click > Properties > Allow executing, or `chmod +x dhmanager`).
+     Then click **Add to app menu** in the app's App section, and start it from your app menu from then on.
 2. The app finds Darkest Hour by itself. If not, click **Browse** and pick the folder that contains `Darkest Hour.exe`.
 3. Tick **Multiplayer fix**.
 4. Optional: pick a **Display** size (see below).

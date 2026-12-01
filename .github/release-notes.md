@@ -13,7 +13,7 @@ Windows may warn that the app is from an unknown publisher: choose *More info*, 
 **Linux (Lutris, Wine, Proton)**
 1. Download **`dhmanager`** below.
 2. Make it runnable: right-click > Properties > Allow executing, or `chmod +x dhmanager`.
-3. Run it, tick **Multiplayer fix**, press **Play**.
+3. Run it, tick **Multiplayer fix**, press **Play**. **Add to app menu** (in the App section) puts it in your app launcher.
 
 Everyone in the game needs it. The app updates itself when a new version comes out.
 

@@ -22,8 +22,8 @@ in [docs/plan.md](docs/plan.md).
    without changing the game program itself.
 2. **Clearer errors.** Done for hosting (0.2.2: port warning, message in game, port setting).
    Still to do: say why a join found nothing.
-3. **Polish the app.** Icon, a Linux desktop entry, a settings page for `dhnet.ini`
-   (port, extra hosts).
+3. **Polish the app.** Done in 0.2.4: icon, Linux app menu entry, Advanced settings
+   (extra hosts, logging).
 
 ## Later
 

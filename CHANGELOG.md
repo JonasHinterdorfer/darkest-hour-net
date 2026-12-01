@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4
+- App icon (window, Windows exe, Linux app menu) and version details on the Windows exe.
+- Linux: "Add to app menu" button; the entry follows the app if you move the file.
+- Multiplayer > Advanced: extra hosts for the Local Area screen, log file on/off, and a
+  detailed log for bug reports.
+- The app's version and update status moved to a new App section.
+
 ## 0.2.3
 - Continuing a saved multiplayer game: players who join the lobby after the host picked
   the save now get it too (before, the host had to pick it again). The game sends the

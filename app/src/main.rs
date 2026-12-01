@@ -2,6 +2,8 @@
 //! Darkest Hour Manager: one window to install the multiplayer fix, set the display
 //! scaling and start the game. No settings of its own beyond remembered folders.
 mod game;
+#[cfg(not(windows))]
+mod menu;
 mod payload;
 mod sys;
 mod update;
@@ -27,7 +29,12 @@ fn run() -> eframe::Result {
             .with_title("Darkest Hour Manager")
             .with_app_id("dhmanager")
             .with_inner_size([600.0, 560.0])
-            .with_min_inner_size([480.0, 420.0]),
+            .with_min_inner_size([480.0, 420.0])
+            .with_icon(std::sync::Arc::new(egui::IconData {
+                rgba: include_bytes!("../assets/icon-64.rgba").to_vec(),
+                width: 64,
+                height: 64,
+            })),
         ..Default::default()
     };
     eframe::run_native(
@@ -69,6 +76,7 @@ struct App {
     /// The port text field, and why hosting on the saved port would fail (if it would).
     port_edit: String,
     port_problem: Option<String>,
+    hosts_edit: String,
 }
 
 /// App self-update state.
@@ -104,8 +112,11 @@ impl App {
             upd: Upd::Checking(background(ctx, update::check)),
             port_edit: String::new(),
             port_problem: None,
+            hosts_edit: String::new(),
         };
         a.refresh();
+        #[cfg(not(windows))]
+        menu::refresh();
         // Restarted after an app update: bring the game files to the new version too.
         if std::env::args().any(|a| a == "--updated") {
             let outdated = a.state.as_ref().is_some_and(|s| s.netfix_outdated || s.scaling_outdated);
@@ -125,6 +136,7 @@ impl App {
         self.state = self.current().map(game::read_state);
         self.running = sys::game_running();
         self.port_edit = self.state.as_ref().map(|s| s.port.clone()).unwrap_or_default();
+        self.hosts_edit = self.state.as_ref().map(|s| s.hosts.clone()).unwrap_or_default();
         self.check_port();
     }
 
@@ -257,16 +269,6 @@ impl App {
 
     fn multiplayer_section(&mut self, ui: &mut egui::Ui, s: &State, editable: bool) {
         ui.heading("Multiplayer");
-        let status = match &self.upd {
-            Upd::Checking(_) => " (checking for updates...)".to_string(),
-            Upd::UpToDate => " (up to date)".to_string(),
-            Upd::Failed(_) => " (could not check for updates)".to_string(),
-            _ => String::new(),
-        };
-        let label = ui.label(RichText::new(format!("Version {}{status}", env!("CARGO_PKG_VERSION"))).small().weak());
-        if let Upd::Failed(e) = &self.upd {
-            label.on_hover_text(e);
-        }
         let mut on = s.netfix;
         if ui.add_enabled(editable, egui::Checkbox::new(&mut on, "Multiplayer fix")).changed() {
             self.apply(|i| game::set_netfix(i, on));
@@ -327,6 +329,62 @@ impl App {
         if let Some(p) = &self.port_problem {
             ui.colored_label(Color32::from_rgb(200, 120, 40), p);
         }
+        egui::CollapsingHeader::new("Advanced").id_salt("advanced").show(ui, |ui| {
+            let on = editable && s.netfix;
+            ui.label("Extra hosts for the Local Area screen:");
+            ui.horizontal(|ui| {
+                let field = ui.add_enabled(
+                    on,
+                    egui::TextEdit::singleline(&mut self.hosts_edit).desired_width(260.0).hint_text("e.g. 100.64.1.2, 100.64.1.3"),
+                );
+                let changed = self.hosts_edit != s.hosts;
+                let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if ui.add_enabled(on && changed, egui::Button::new("Save")).clicked() || (on && changed && enter) {
+                    let h = self.hosts_edit.clone();
+                    self.apply(|i| game::set_hosts(i, &h));
+                }
+            });
+            ui.label(
+                RichText::new("Friends' IPs, separated by commas. Only for Local Area; the Internet screen does not need it.")
+                    .small()
+                    .weak(),
+            );
+            let (mut log, mut detailed) = (s.log, s.trace);
+            ui.horizontal(|ui| {
+                let a = ui.add_enabled(on, egui::Checkbox::new(&mut log, "Write a log file (dhnet.log)")).changed();
+                let b = ui.add_enabled(on && log, egui::Checkbox::new(&mut detailed, "Detailed, for bug reports")).changed();
+                if a || b {
+                    self.apply(|i| game::set_logging(i, log, detailed));
+                }
+            });
+        });
+    }
+
+    /// This app: version, update status, Linux app menu entry.
+    fn app_section(&mut self, ui: &mut egui::Ui) {
+        ui.heading("App");
+        let status = match &self.upd {
+            Upd::Checking(_) => " (checking for updates...)".to_string(),
+            Upd::UpToDate => " (up to date)".to_string(),
+            Upd::Failed(_) => " (could not check for updates)".to_string(),
+            _ => String::new(),
+        };
+        let label = ui.label(format!("Darkest Hour Manager {}{status}", env!("CARGO_PKG_VERSION")));
+        if let Upd::Failed(e) = &self.upd {
+            label.on_hover_text(e);
+        }
+        #[cfg(not(windows))]
+        ui.horizontal(|ui| {
+            if menu::installed() {
+                ui.label("In the app menu.");
+                if ui.small_button("Remove from app menu").clicked() {
+                    self.msg = Some(match menu::remove() { Ok(m) => (false, m), Err(e) => (true, e) });
+                }
+            } else if ui.button("Add to app menu").clicked() {
+                self.msg = Some(match menu::add() { Ok(m) => (false, m), Err(e) => (true, e) });
+            }
+        });
+        ui.hyperlink_to("Help and source code", format!("https://github.com/{}", update::REPO));
     }
 
     fn display_section(&mut self, ui: &mut egui::Ui, s: &State, editable: bool) {
@@ -421,6 +479,8 @@ impl eframe::App for App {
                     ui.separator();
                     self.display_section(ui, &s, editable);
                 }
+                ui.separator();
+                self.app_section(ui);
             });
         });
     }

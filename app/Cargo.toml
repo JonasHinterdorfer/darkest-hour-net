@@ -1,6 +1,6 @@
 [package]
 name = "dhmanager"
-version = "0.2.3"
+version = "0.2.4"
 edition = "2021"
 description = "Darkest Hour Manager: multiplayer fix, display scaling, launching"
 license = "MIT"
@@ -23,6 +23,9 @@ eframe = { version = "0.33", default-features = false, features = ["glow", "wayl
 eframe = { version = "0.33", default-features = false, features = ["wgpu", "default_fonts"] }
 wgpu = { version = "27", default-features = false, features = ["dx12", "wgsl"] }   # same major as eframe's
 winreg = "0.55"
+
+[build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 opt-level = "s"

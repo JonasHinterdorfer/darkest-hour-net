@@ -200,6 +200,10 @@ pub struct State {
     /// cnc-ddraw shows a window instead of fullscreen.
     pub window: bool,
     pub port: String,
+    /// dhnet.ini: extra hosts for the Local Area screen, log on/off, detailed log.
+    pub hosts: String,
+    pub log: bool,
+    pub trace: bool,
 }
 
 fn sha256(path: &Path) -> std::io::Result<String> {
@@ -264,10 +268,14 @@ pub fn read_state(i: &Install) -> State {
         s.window = ini_value(&t, "windowed").is_some_and(|v| v == "true")
             && ini_value(&t, "fullscreen").is_none_or(|v| v != "true");
     }
-    if let Some(p) = fs::read_to_string(i.file("dhnet.ini")).ok().and_then(|t| ini_value(&t, "port")) {
-        if !p.is_empty() {
+    s.log = true;
+    if let Ok(t) = fs::read_to_string(i.file("dhnet.ini")) {
+        if let Some(p) = ini_value(&t, "port").filter(|p| !p.is_empty()) {
             s.port = p;
         }
+        s.hosts = ini_value(&t, "hosts").unwrap_or_default();
+        s.log = ini_value(&t, "log").is_none_or(|v| !v.eq_ignore_ascii_case("off"));
+        s.trace = ini_value(&t, "trace").is_some_and(|v| v != "0" && !v.is_empty());
     }
     s
 }
@@ -400,11 +408,9 @@ pub fn set_display(i: &Install, size: Option<(u32, u32)>) -> R {
 }
 
 /// The port the host listens on (dhnet.ini `port=`). Comments and other keys are kept.
-pub fn set_port(i: &Install, port: u16) -> R {
+/// Set one key in dhnet.ini (created from the default if missing). Comments and other keys are kept.
+fn set_ini(i: &Install, key: &str, value: &str) -> Result<(), String> {
     check_not_running(i)?;
-    if port < 1024 {
-        return Err("Choose a port from 1024 to 65535.".into());
-    }
     let path = i.file("dhnet.ini");
     let text = fs::read_to_string(&path).unwrap_or_else(|_| String::from_utf8_lossy(payload::DHNET_INI).into_owned());
     let crlf = text.contains("\r\n");
@@ -412,9 +418,9 @@ pub fn set_port(i: &Install, port: u16) -> R {
     let mut lines: Vec<String> = text
         .lines()
         .map(|l| {
-            if !found && l.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("port")) {
+            if !found && l.split_once('=').is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(key)) {
                 found = true;
-                format!("port={port}")
+                format!("{key}={value}")
             } else {
                 l.to_string()
             }
@@ -425,14 +431,43 @@ pub fn set_port(i: &Install, port: u16) -> R {
             lines.push("[dhnet]".into());
         }
         let at = lines.iter().position(|l| l.trim().eq_ignore_ascii_case("[dhnet]")).unwrap() + 1;
-        lines.insert(at, format!("port={port}"));
+        lines.insert(at, format!("{key}={value}"));
     }
     let nl = if crlf { "\r\n" } else { "\n" };
-    io("Write dhnet.ini", fs::write(&path, lines.join(nl) + nl))?;
+    io("Write dhnet.ini", fs::write(&path, lines.join(nl) + nl))
+}
+
+/// The port the host listens on.
+pub fn set_port(i: &Install, port: u16) -> R {
+    if port < 1024 {
+        return Err("Choose a port from 1024 to 65535.".into());
+    }
+    set_ini(i, "port", &port.to_string())?;
     Ok(if port == 2300 {
         "Hosting on the usual port 2300.".to_string()
     } else {
         format!("Hosting on port {port}. Players who join type your IP followed by :{port}.")
+    })
+}
+
+/// Extra addresses the Local Area screen asks for games (comma separated IPs or IP:port).
+pub fn set_hosts(i: &Install, hosts: &str) -> R {
+    let list: Vec<&str> = hosts.split([',', ' ', ';']).map(str::trim).filter(|h| !h.is_empty()).collect();
+    if let Some(bad) = list.iter().find(|h| !h.chars().all(|c| c.is_ascii_alphanumeric() || ".:-".contains(c))) {
+        return Err(format!("\"{bad}\" is not an address. Use IPs like 100.64.1.2, separated by commas."));
+    }
+    set_ini(i, "hosts", &list.join(","))?;
+    Ok(if list.is_empty() { "No extra hosts.".into() } else { format!("Local Area also looks at: {}.", list.join(", ")) })
+}
+
+/// Log file on/off, and the detailed log (every message) for bug reports.
+pub fn set_logging(i: &Install, log: bool, detailed: bool) -> R {
+    set_ini(i, "log", if log { "" } else { "off" })?;
+    set_ini(i, "trace", if log && detailed { "1" } else { "0" })?;
+    Ok(match (log, detailed) {
+        (false, _) => "No log file.".into(),
+        (true, false) => "The log is written to dhnet.log in the game folder.".into(),
+        (true, true) => "Detailed log on: dhnet.log gets large. Turn it off after sending it.".into(),
     })
 }
 

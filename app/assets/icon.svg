@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Darkest Hour Manager icon: a globe with two linked players. Original artwork, MIT. -->
+  <rect x="8" y="8" width="240" height="240" rx="44" fill="#26313b"/>
+  <g fill="none" stroke="#d9d4c7" stroke-width="9">
+    <circle cx="128" cy="128" r="78"/>
+    <ellipse cx="128" cy="128" rx="34" ry="78"/>
+    <path d="M52 104 H204 M52 152 H204"/>
+  </g>
+  <path d="M74 186 Q128 214 182 186" fill="none" stroke="#e0892e" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="74" cy="186" r="20" fill="#e0892e" stroke="#26313b" stroke-width="7"/>
+  <circle cx="182" cy="186" r="20" fill="#e0892e" stroke="#26313b" stroke-width="7"/>
+</svg>
