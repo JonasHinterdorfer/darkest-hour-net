@@ -28,20 +28,32 @@ checks your game and tells you if it is a different version.
 
 ## Requirements
 
-- **Windows:** nothing extra.
-- **Linux:** Wine or Proton (Lutris, Steam or umu) to run the game. Darkest Hour is a 32-bit
-  game, so install the **32-bit graphics drivers** as well. Without them, the game can stop
-  at a white window when it is not started from this app. The app starts the game in
-  Proton's WoW64 mode, which also works without them.
+You need your own copy of Darkest Hour (GOG version 1.05.2). Microsoft DirectPlay is
+**not** needed: this project replaces it.
 
-  | Distribution | Packages |
-  |---|---|
-  | Arch, EndeavourOS, Manjaro (enable `[multilib]` in `/etc/pacman.conf`) | `lib32-mesa`, plus `lib32-vulkan-intel` (Intel) or `lib32-vulkan-radeon` (AMD) |
-  | Debian, Ubuntu, Mint | `sudo dpkg --add-architecture i386`, then `libgl1:i386 mesa-vulkan-drivers:i386` |
-  | Fedora | `mesa-dri-drivers.i686 mesa-vulkan-drivers.i686` |
+**Windows:** nothing else.
 
-  With an NVIDIA card, install the 32-bit part of the NVIDIA driver instead
-  (Arch: `lib32-nvidia-utils`).
+**Linux:**
+
+| What | Why | Needed? |
+|---|---|---|
+| **Lutris**, or **umu-launcher** with **GE-Proton** | Runs the Windows game. The app's Play button starts Lutris installs through umu and the newest GE-Proton in `~/.local/share/Steam/compatibilitytools.d` (Lutris downloads both for you; ProtonUp-Qt can also install GE-Proton). | Yes, one of these or Wine |
+| **Wine** | For the game installed in a plain Wine prefix instead of Lutris. | If not using Lutris/Proton |
+| **32-bit graphics drivers** | Darkest Hour is a 32-bit game. The app starts it in Proton's WoW64 mode, which works without them, but started any other way (for example from Lutris) the game stops at a white window without them. | Recommended |
+| **Sound** (PipeWire or PulseAudio) | The game refuses to start without a sound device. Every normal desktop has it. | Yes |
+| **xdg-desktop-portal** and **xdg-utils** | The Browse dialog, and "Open game folder" / "Open log". Part of every normal desktop. | Yes |
+| **Tailscale** | Easiest way to play over the internet; the app shows your Tailscale IP. | Optional |
+
+Package names:
+
+| Distribution | Runner | 32-bit graphics drivers |
+|---|---|---|
+| Arch, EndeavourOS, Manjaro | `lutris` (or `wine`) | enable `[multilib]` in `/etc/pacman.conf`, then `lib32-mesa` plus `lib32-vulkan-intel` (Intel) or `lib32-vulkan-radeon` (AMD) |
+| Debian, Ubuntu, Mint | `lutris` (or `wine`) | `sudo dpkg --add-architecture i386`, then `libgl1:i386 mesa-vulkan-drivers:i386` |
+| Fedora | `lutris` (or `wine`) | `mesa-dri-drivers.i686 mesa-vulkan-drivers.i686` |
+
+With an NVIDIA card, install the 32-bit part of the NVIDIA driver instead of the Mesa
+Vulkan driver (Arch: `lib32-nvidia-utils`). On a Steam Deck everything is already there.
 
 ## Install
 
