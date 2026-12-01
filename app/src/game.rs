@@ -533,8 +533,39 @@ pub fn uninstall(i: &Install) -> R {
     Ok("Removed. dhnet.ini and dhnet.log were kept.".into())
 }
 
+/// Lutris games run on GE-Proton through umu (Lutris' default): start Darkest Hour.exe the
+/// same way, but directly. Skips the GOG launcher Lutris is set up with, Lutris itself and
+/// umu's online runtime check (the slow parts). None if umu or Proton is not installed.
+#[cfg(not(windows))]
+fn umu_command(i: &Install) -> Option<Command> {
+    let home = dirs::home_dir()?;
+    let prefix = i.prefix.as_ref()?;
+    let umu = [home.join(".local/share/lutris/runtime/umu/umu-run"), PathBuf::from("/usr/bin/umu-run")]
+        .into_iter()
+        .find(|p| p.is_file())?;
+    // Newest GE-Proton (GE-Proton11-16 > GE-Proton11-12 > GE-Proton10-25).
+    let num = |n: &str| -> Vec<u32> { n.split(|c: char| !c.is_ascii_digit()).filter_map(|x| x.parse().ok()).collect() };
+    let proton = fs::read_dir(home.join(".local/share/Steam/compatibilitytools.d"))
+        .ok()?
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("GE-Proton") && e.path().join("proton").is_file())
+        .max_by_key(|e| num(&e.file_name().to_string_lossy()))?
+        .path();
+    let mut c = Command::new(umu);
+    c.arg(i.file(EXE))
+        .current_dir(&i.dir)
+        .env("WINEPREFIX", prefix)
+        .env("PROTONPATH", proton)
+        .env("GAMEID", "umu-default")
+        .env("STORE", "gog")
+        .env("UMU_RUNTIME_UPDATE", "0");
+    Some(c)
+}
+
 fn launch_command(i: &Install) -> Command {
     match &i.launch {
+        #[cfg(not(windows))]
+        Launch::Lutris(_) if umu_command(i).is_some() => umu_command(i).unwrap(),
         Launch::Lutris(uri) => {
             let mut c = Command::new("lutris");
             c.arg(uri);

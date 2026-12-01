@@ -224,3 +224,15 @@ IDirectPlayLobby3A itself; the system dplayx is never loaded.
   message and sends it to each later joiner; the host's game then re-announces and sends
   the save on its own (verified: late joiner got the save and played,
   logs/rejoin/late-join-save-ingame.png).
+
+## Starting Lutris installs from the app (2026-12-01)
+- The GOG Lutris install points at `Darkest Hour Launcher.exe` (mod picker); the mod is
+  already in settings.cfg, so the app starts `Darkest Hour.exe` directly.
+- The yml's top-level `slug:` can differ from the library slug in pga.db (seen: `...-gog`
+  in the yml, `...-game` in the library): `lutris lutris:rungame/<yml slug>` then quits with
+  "No game found in library". Fallback launch uses `lutris:rungameid/<id>` (pga.db by configpath).
+- Lutris 0.5.22 with no wine version set runs the game on GE-Proton via umu. The app runs
+  `umu-run "Darkest Hour.exe"` with WINEPREFIX, PROTONPATH=newest GE-Proton,
+  GAMEID=umu-default, STORE=gog, UMU_RUNTIME_UPDATE=0: main menu after ~11 s.
+- GE-Proton 11-16 renders ddraw through D7VK (Vulkan); without cnc-ddraw on a display with
+  no Vulkan (Xvfb) the screen stays black. Tests in Xvfb use GE-Proton 11-12.

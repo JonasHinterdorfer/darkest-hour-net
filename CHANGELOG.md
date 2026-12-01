@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.6
+- Linux, Lutris games: Play starts Darkest Hour.exe itself through umu and the newest
+  GE-Proton (what Lutris uses), with the same Wine prefix. No GOG launcher window, no
+  online runtime check on every start: about 11 s to the main menu. Lutris is used only
+  when umu or GE-Proton is not installed.
+
 ## 0.2.5
 - Play with Lutris: starts the game by its Lutris library id. Before, the app used the
   name from the game's config file, which can differ from the library's name, and then
