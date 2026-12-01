@@ -26,6 +26,23 @@ Get the latest version from the **[Releases page](https://github.com/MatyasZsomb
 It works with the **GOG version 1.05.2** of Darkest Hour (the current one). The app
 checks your game and tells you if it is a different version.
 
+## Requirements
+
+- **Windows:** nothing extra.
+- **Linux:** Wine or Proton (Lutris, Steam or umu) to run the game. Darkest Hour is a 32-bit
+  game, so install the **32-bit graphics drivers** as well. Without them, the game can stop
+  at a white window when it is not started from this app. The app starts the game in
+  Proton's WoW64 mode, which also works without them.
+
+  | Distribution | Packages |
+  |---|---|
+  | Arch, EndeavourOS, Manjaro (enable `[multilib]` in `/etc/pacman.conf`) | `lib32-mesa`, plus `lib32-vulkan-intel` (Intel) or `lib32-vulkan-radeon` (AMD) |
+  | Debian, Ubuntu, Mint | `sudo dpkg --add-architecture i386`, then `libgl1:i386 mesa-vulkan-drivers:i386` |
+  | Fedora | `mesa-dri-drivers.i686 mesa-vulkan-drivers.i686` |
+
+  With an NVIDIA card, install the 32-bit part of the NVIDIA driver instead
+  (Arch: `lib32-nvidia-utils`).
+
 ## Install
 
 1. Run the app you downloaded. There is no installer; keep the file wherever you like.
