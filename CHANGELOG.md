@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7
+- Linux: fixes a white window instead of the game (0.2.6) on systems without 32-bit
+  graphics drivers. The game now runs in Proton's WoW64 mode, on the normal 64-bit drivers.
+
 ## 0.2.6
 - Linux, Lutris games: Play starts Darkest Hour.exe itself through umu and the newest
   GE-Proton (what Lutris uses), with the same Wine prefix. No GOG launcher window, no

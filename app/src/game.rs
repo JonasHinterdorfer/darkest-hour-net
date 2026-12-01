@@ -558,7 +558,11 @@ fn umu_command(i: &Install) -> Option<Command> {
         .env("PROTONPATH", proton)
         .env("GAMEID", "umu-default")
         .env("STORE", "gog")
-        .env("UMU_RUNTIME_UPDATE", "0");
+        .env("UMU_RUNTIME_UPDATE", "0")
+        // The game is 32-bit. Without 32-bit graphics drivers (lib32-mesa, often missing)
+        // Proton finds no GPU and the game hangs at a white window. WoW64 mode runs it on
+        // the normal 64-bit drivers.
+        .env("PROTON_USE_WOW64", "1");
     Some(c)
 }
 

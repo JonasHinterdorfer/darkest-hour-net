@@ -236,3 +236,9 @@ IDirectPlayLobby3A itself; the system dplayx is never loaded.
   GAMEID=umu-default, STORE=gog, UMU_RUNTIME_UPDATE=0: main menu after ~11 s.
 - GE-Proton 11-16 renders ddraw through D7VK (Vulkan); without cnc-ddraw on a display with
   no Vulkan (Xvfb) the screen stays black. Tests in Xvfb use GE-Proton 11-12.
+- White window, game blocked with 0 CPU (laptop A, real Xwayland, Intel iris, Mesa 26.3):
+  no lib32-mesa/lib32-vulkan-intel installed, so Proton's 32-bit side finds no GPU
+  ("iris: driver missing", "Failed to find any Vulkan GPU", "EGL support is disabled") and
+  winex11 hangs before the first frame, with any cnc-ddraw renderer and with Proton's own
+  ddraw. Not visible in Xvfb (software rendering). Fix: PROTON_USE_WOW64=1 (32-bit game on
+  64-bit drivers): main menu, cnc-ddraw scaling works. The app sets it (0.2.7).
