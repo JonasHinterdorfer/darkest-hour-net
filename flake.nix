@@ -45,7 +45,12 @@
           export PATH=$CARGO_HOME/bin:$PATH
           # Linux app: link with the system compiler so the binary is a plain Arch binary
           # (system glibc, dlopens the system's Wayland/X11/GL libraries).
-          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=/usr/bin/cc
+          # On NixOS there is no /usr/bin/cc: fall back to the shell's gcc.
+          if [ -x /usr/bin/cc ]; then
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=/usr/bin/cc
+          else
+            export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=gcc
+          fi
           export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
           # C code in Rust crates (ring) must use the cross compiler, not the shell's $CC
           export CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc AR_x86_64_pc_windows_gnu=x86_64-w64-mingw32-ar
